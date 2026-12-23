@@ -14,7 +14,7 @@ export interface Region {
 // 2026-11: 이동네는 뉴욕/뉴저지 전용으로 운영한다. 다른 지역(텍사스 포함)은 모두 제거했다.
 // 지역 서브도메인(xx.edongne.com)은 middleware 에서 전부 www 로 보낸다.
 export const REGIONS: Region[] = [
-  { code: 'ny', name_ko: '뉴욕/뉴저지', name_en: 'New York / New Jersey', subtitle: '뉴욕·뉴저지 한인 커뮤니티', active: true },
+  { code: 'ny', name_ko: '뉴욕/뉴저지', name_en: 'New York / New Jersey', subtitle: '뉴욕·뉴저지 부동산 매거진', active: true },
 ]
 
 /**

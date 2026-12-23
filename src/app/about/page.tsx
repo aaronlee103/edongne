@@ -6,7 +6,7 @@ export default function AboutPage() {
   return (
     <div className="max-w-3xl mx-auto px-4 py-12">
       <h1 className="text-2xl font-bold mb-2">이동네 소개</h1>
-      <p className="text-muted text-sm mb-10">뉴욕·뉴저지 한인을 위한 지역 커뮤니티 플랫폼</p>
+      <p className="text-muted text-sm mb-10">뉴욕·뉴저지 한인을 위한 부동산 매거진</p>
 
       <div className="space-y-8 text-sm leading-relaxed text-gray-700">
         <section>
