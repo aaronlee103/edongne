@@ -49,7 +49,7 @@ export default function AuthPage() {
     <div className="max-w-md mx-auto px-4 py-16">
       <div className="text-center mb-8">
         <h1 className="text-2xl font-bold mb-2">이동네 로그인</h1>
-        <p className="text-sm text-muted">뉴욕·뉴저지 한인 커뮤니티</p>
+        <p className="text-sm text-muted">뉴욕·뉴저지 부동산 매거진</p>
       </div>
 
       <div className="space-y-3">

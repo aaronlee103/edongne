@@ -19,7 +19,7 @@ export async function generateMetadata(): Promise<Metadata> {
 
   // Per-region branding
   const titleDefault = `이동네 - ${region.subtitle}`
-  const description = `${region.name_ko} 한인 부동산, 건축, 변호사, 융자 전문가 찾기 & 생활정보 커뮤니티`
+  const description = `뉴욕·뉴저지 한인을 위한 부동산 매거진. 동네별 시세, 모기지, 세금·법률, 학군 정보를 매일 정리합니다.`
   const keywords = `${region.name_ko} 한인, 부동산, 리얼터, 건축, 인테리어, 변호사, 융자, 모기지, 커뮤니티, 생활정보`
 
   // Canonical URL: subdomain for non-default regions, www for default
