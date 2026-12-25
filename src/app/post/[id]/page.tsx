@@ -166,7 +166,7 @@ export default async function PostPage({ params }: { params: { id: string } }) {
           dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbJsonLd) }}
         />
       )}
-      <PostContent initialPost={post} />
+      <PostContent key={post.id} initialPost={post} />
     </>
   )
 }

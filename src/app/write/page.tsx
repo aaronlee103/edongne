@@ -2,19 +2,13 @@
 
 import { useState, useEffect, useRef } from 'react'
 import { useRouter } from 'next/navigation'
+import Link from 'next/link'
 import Image from 'next/image'
 import { createClient } from '@/lib/supabase-client'
 import { uploadImage } from '@/lib/upload'
 import { useRegion } from '@/context/RegionContext'
 import { type Edition, parseEdition, editionHref, EDITION_LABELS } from '@/lib/editions'
-
-const CATEGORIES = [
-  { key: 'free', label: '자유' },
-  { key: 'qna', label: '질문답변' },
-  { key: 'info', label: '정보' },
-  { key: 'buysell', label: '사고팔고' },
-  { key: 'housing', label: '렌트/룸메' },
-]
+import { COMMUNITY_WRITE_CATEGORIES, boardHref, communityCategory } from '@/lib/community'
 
 const MAX_FILE_SIZE = 2 * 1024 * 1024 // 2MB
 
@@ -29,6 +23,7 @@ export default function WritePage() {
   const [content, setContent] = useState('')
   const [loading, setLoading] = useState(false)
   const [user, setUser] = useState<any>(null)
+  const [authReady, setAuthReady] = useState(false)
   const [imageFile, setImageFile] = useState<File | null>(null)
   const [imagePreview, setImagePreview] = useState<string | null>(null)
   const [uploadingImage, setUploadingImage] = useState(false)
@@ -37,12 +32,13 @@ export default function WritePage() {
     const params = new URLSearchParams(window.location.search)
     setEdition(parseEdition(params.get('edition')))
     const cat = params.get('category')
-    if (CATEGORIES.some(c => c.key === cat)) setCategory(cat!)
+    if (COMMUNITY_WRITE_CATEGORIES.some(c => c.key === cat)) setCategory(cat!)
     supabase.auth.getUser().then(({ data }) => {
       if (!data.user) {
-        router.push('/auth?next='+encodeURIComponent(window.location.pathname+window.location.search))
+        router.replace('/auth?next='+encodeURIComponent(window.location.pathname+window.location.search))
       } else {
         setUser(data.user)
+        setAuthReady(true)
       }
     })
   }, [])
@@ -76,6 +72,7 @@ export default function WritePage() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!user) return router.push('/auth?next='+encodeURIComponent(window.location.pathname+window.location.search))
+    if (!title.trim() || !content.trim() || loading) return
 
     setLoading(true)
 
@@ -95,8 +92,8 @@ export default function WritePage() {
       user_id: user.id,
       type: 'community',
       category,
-      title: edition === 'all' ? title : `[${EDITION_LABELS[edition]}] ${title.replace(/^\s*\[(?:뉴욕|뉴저지)\]\s*/, '')}`,
-      content,
+      title: edition === 'all' ? title.trim() : `[${EDITION_LABELS[edition]}] ${title.trim().replace(/^\s*\[(?:뉴욕|뉴저지)\]\s*/, '')}`,
+      content: content.trim(),
       region: regionCode,
     }
     if (imageUrl) insertData.image_url = imageUrl
@@ -113,58 +110,66 @@ export default function WritePage() {
   }
 
   return (
-    <div className="max-w-3xl mx-auto px-4 py-8">
-      <h1 className="text-2xl font-bold mb-6">글쓰기</h1>
-
-      <form onSubmit={handleSubmit} className="space-y-4">
+    <div className="mag-wrap community-page community-write">
+      <nav className="article-breadcrumb" aria-label="현재 페이지"><Link href={boardHref(edition)}>커뮤니티</Link><span> / </span><span>글쓰기</span></nav>
+      <div className="community-page-header"><div><h1>{category==='qna'?'동네에 질문하기':'동네 이야기 쓰기'}</h1><p>이웃들과 나눌 질문이나 동네 정보를 남겨보세요.</p></div></div>
+      {!authReady?<p className="community-empty">로그인 상태를 확인하고 있습니다.</p>:
+      <form onSubmit={handleSubmit} className="community-write-form">
+        <div className="community-write-settings">
         <div>
-          <label htmlFor="edition" className="block text-sm font-medium mb-1.5">지역</label>
-          <select id="edition" value={edition} onChange={e => setEdition(parseEdition(e.target.value))} className="w-full md:w-48 px-3 py-2 border border-border rounded-lg text-sm">
+          <label htmlFor="edition">지역</label>
+          <select id="edition" value={edition} onChange={e => setEdition(parseEdition(e.target.value))} className="community-input">
             <option value="all">전체 / 공통</option><option value="ny">뉴욕</option><option value="nj">뉴저지</option>
           </select>
-          <p className="text-xs text-muted mt-1">선택한 지역이 글 제목에 표시됩니다.</p>
+          <p className="community-field-hint">지역을 선택하면 지역 게시판에 표시됩니다.</p>
         </div>
         <div>
-          <label className="block text-sm font-medium mb-1.5">카테고리</label>
+          <label htmlFor="write-category">게시판</label>
           <select
+            id="write-category"
             value={category}
             onChange={(e) => setCategory(e.target.value)}
-            className="w-full md:w-48 px-3 py-2 border border-border rounded-lg text-sm focus:outline-none focus:border-black"
+            className="community-input"
           >
-            {CATEGORIES.map((c) => (
+            {COMMUNITY_WRITE_CATEGORIES.map((c) => (
               <option key={c.key} value={c.key}>{c.label}</option>
             ))}
           </select>
+          <p className="community-field-hint">{communityCategory(category).description}</p>
+        </div>
         </div>
 
         <div>
-          <label className="block text-sm font-medium mb-1.5">제목</label>
+          <label htmlFor="write-title">제목</label>
           <input
+            id="write-title"
             type="text"
             value={title}
             onChange={(e) => setTitle(e.target.value)}
-            placeholder="제목을 입력하세요"
+            placeholder={category==='qna'?'이웃에게 무엇이 궁금한가요?':'제목을 입력하세요'}
             maxLength={edition === 'all' ? 200 : 192}
-            className="w-full px-4 py-2.5 border border-border rounded-lg text-sm focus:outline-none focus:border-black"
+            className="community-input community-title-input"
             required
           />
         </div>
 
         <div>
-          <label className="block text-sm font-medium mb-1.5">내용</label>
+          <label htmlFor="write-content">내용</label>
           <textarea
+            id="write-content"
             value={content}
             onChange={(e) => setContent(e.target.value)}
-            placeholder="내용을 입력하세요"
+            placeholder="상황이나 궁금한 점을 자세히 적어주세요."
             maxLength={10000}
-            className="w-full px-4 py-3 border border-border rounded-lg text-sm min-h-[300px] resize-y focus:outline-none focus:border-black"
+            className="community-input community-write-textarea"
             required
           />
+          <p className="community-field-hint community-count">{content.length}/10000</p>
         </div>
 
         {/* 이미지 업로드 */}
         <div>
-          <label className="block text-sm font-medium mb-1.5">이미지 (선택)</label>
+          <label>이미지 (선택)</label>
           {imagePreview ? (
             <div className="relative inline-block">
               <Image src={imagePreview} alt="미리보기" width={200} height={192} className="rounded-lg border border-border" unoptimized />
@@ -181,7 +186,7 @@ export default function WritePage() {
             <button
               type="button"
               onClick={() => fileInputRef.current?.click()}
-              className="flex items-center gap-2 px-4 py-3 border border-dashed border-gray-300 rounded-lg text-sm text-muted hover:border-black hover:text-primary transition-colors w-full justify-center"
+              className="community-upload"
             >
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
                 <rect x="3" y="3" width="18" height="18" rx="2" ry="2" />
@@ -200,23 +205,23 @@ export default function WritePage() {
           />
         </div>
 
-        <div className="flex items-center gap-3 pt-4">
+        <div className="community-write-actions">
           <button
             type="submit"
-            disabled={loading}
-            className="bg-black text-white px-6 py-2.5 rounded-full text-sm font-medium hover:bg-gray-800 transition-colors disabled:opacity-50"
+            disabled={loading || !title.trim() || !content.trim()}
+            className="community-primary"
           >
             {uploadingImage ? '이미지 업로드 중...' : loading ? '게시 중...' : '게시하기'}
           </button>
           <button
             type="button"
-            onClick={() => router.back()}
-            className="px-6 py-2.5 border border-border rounded-full text-sm hover:bg-gray-50 transition-colors"
+            onClick={() => router.push(boardHref(edition,category))}
+            className="community-outline"
           >
             취소
           </button>
         </div>
-      </form>
+      </form>}
     </div>
   )
 }

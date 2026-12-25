@@ -1,179 +1,156 @@
 'use client'
 
 import Link from 'next/link'
-import { useState, useEffect, Suspense } from 'react'
+import { useState, useEffect, useMemo, Suspense } from 'react'
 import { useSearchParams } from 'next/navigation'
-import { parseEdition, editionHref, EDITION_LABELS, EDITIONS, questionMatches } from '@/lib/editions'
+import { parseEdition, editionHref, EDITION_LABELS, CATEGORY_LABELS, classifyEdition, questionMatches, type Edition } from '@/lib/editions'
 import { createClient } from '@/lib/supabase-client'
 import { useRegion } from '@/context/RegionContext'
+import { COMMUNITY_CATEGORIES, communityCategory, communityTitle, boardHref, relativeDate, filterCommunity, type CommunitySummary } from '@/lib/community'
 
-const CATEGORIES = [
-  { key: 'all', label: '전체' },
-  { key: 'free', label: '자유' },
-  { key: 'qna', label: '질문답변' },
-  { key: 'info', label: '정보' },
-  { key: 'buysell', label: '사고팔고' },
-  { key: 'housing', label: '렌트/룸메' },
-]
+const PAGE_SIZE = 12
+const FETCH_LIMIT = 80
 
-// 매물 페이지 링크 (별도 페이지로 이동)
-const LISTING_TABS = [
-  { label: '매매', href: '/listings?type=sale' },
-  { label: '레트매물', href: '/listings?type=rent' },
-]
-
-const DEFAULT_REGION = 'ny'
-
-function regionFilter(regionCode: string): string {
-  if (regionCode === DEFAULT_REGION) {
-    return `region.eq.${regionCode},region.eq.all,region.is.null`
-  }
-  return `region.eq.${regionCode},region.eq.all`
+function Bubble({ size = 18 }: { size?: number }) {
+  return <svg aria-hidden="true" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round"><path d="M21 11.5a8.5 8.5 0 0 1-8.5 8.5H4l1.8-3.3A8.5 8.5 0 1 1 21 11.5Z"/></svg>
+}
+function Heart() {
+  return <svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round"><path d="M20.5 8.5c0 3.5-4.4 7.5-8.5 11-4.1-3.5-8.5-7.5-8.5-11a4.6 4.6 0 0 1 8.5-2.4 4.6 4.6 0 0 1 8.5 2.4Z"/></svg>
+}
+function SearchIcon() {
+  return <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg>
+}
+function regionName(p: CommunitySummary) {
+  const region = classifyEdition(p)
+  return region === 'ny' ? '뉴욕' : region === 'nj' ? '뉴저지' : region === 'shared' ? '공통' : '지역 미분류'
+}
+function ThreadCard({ post }: {post: CommunitySummary}) {
+  return <article className="community-thread">
+    <div className="community-thread-main">
+      <div className="community-thread-labels">
+        <span className={`community-region-label ${classifyEdition(post)}`}>{regionName(post)}</span>
+        <span className="community-category-label">{communityCategory(post.category).key === 'all' ? CATEGORY_LABELS[post.category] || post.category : communityCategory(post.category).label}</span>
+      </div>
+      <Link href={`/post/${post.id}`} className="community-thread-link">
+        <h3>{communityTitle(post.title)}</h3>
+        {post.content && <p>{post.content.replace(/\s+/g,' ').slice(0, 190)}{post.content.length > 190 ? '…' : ''}</p>}
+      </Link>
+      <div className="community-thread-meta">
+        <span>{post.author || '이동네 회원'}</span><span className="community-meta-dot">·</span><time dateTime={post.created_at}>{relativeDate(post.created_at)}</time>
+        <Link href={`/post/${post.id}#article-comments`} className="community-replies" aria-label={`댓글 ${post.replies}개`}><Bubble/><span>{post.replies}</span></Link>
+        <span className="community-likes" aria-label={`좋아요 ${post.likes}개`}><Heart/><span>{post.likes}</span></span>
+      </div>
+    </div>
+    {post.image_url && <Link href={`/post/${post.id}`} className="community-thread-image" aria-label="첨부 이미지 보기"><img src={post.image_url} alt="" loading="lazy" /></Link>}
+  </article>
+}
+function BoardSkeleton() {
+  return <div className="community-loading" role="status" aria-label="게시글 불러오는 중">{Array.from({length:4},(_,i)=><div key={i} className="community-skeleton"><span/><span/><span/></div>)}</div>
+}
+function SideRail({ edition, posts, loading, error, category }: {edition:Edition;posts:CommunitySummary[];loading:boolean;error:boolean;category:string}) {
+  const unanswered = posts.filter(p=>p.category==='qna' && p.replies===0).slice(0,3)
+  const questionLink = editionHref('/write', edition, {category:'qna'})
+  return <aside className="community-rail">
+    <section className="community-rail-section">
+      <div className="community-rail-title"><h2>답변을 기다리는 질문</h2><Bubble/></div>
+      {!loading&&!error&&unanswered.length>0 ? unanswered.map(p=><Link href={`/post/${p.id}`} className="community-rail-question" key={p.id}><span>{regionName(p)}</span><strong>{communityTitle(p.title)}</strong><small>첫 답변 남기기 →</small></Link>) : <p className="community-rail-copy">{loading?'질문을 불러오는 중입니다.':error || category!=='all'&&category!=='qna'?'질문답변 게시판에서 이웃들의 궁금증을 만나보세요.':'아직 답변을 기다리는 질문이 보이지 않아요. 궁금한 점을 먼저 물어보세요.'}</p>}
+      <Link className="community-text-link" href={boardHref(edition,'qna')}>질문답변 게시판 →</Link>
+    </section>
+    <section className="community-rail-section">
+      <h2>집을 찾고 계세요?</h2>
+      <div className="community-property-links">
+        <Link href="/listings?type=sale"><strong>매매 매물</strong><span>→</span></Link>
+        <Link href="/listings?type=rent"><strong>렌트 매물</strong><span>→</span></Link>
+        <Link href={editionHref('/realtors',edition)}><strong>{edition==='all'?'지역':EDITION_LABELS[edition]} 전문가 찾기</strong><span>→</span></Link>
+      </div>
+    </section>
+    <section className="community-rail-section community-rail-guide">
+      <h2>함께 만드는 동네 이야기</h2>
+      <p>집을 구하며 알게 된 정보, 이사 경험, 동네 생활에 관한 질문을 나눠보세요.</p>
+      <Link href={questionLink} className="community-outline">질문하기</Link>
+    </section>
+  </aside>
 }
 
-export default function BoardPage() { return <Suspense fallback={<div className="text-center py-12">불러오는 중...</div>}><BoardContent /></Suspense> }
+export default function BoardPage() {
+  return <Suspense fallback={<div className="mag-wrap community-page"><div className="community-page-header"><h1>동네 커뮤니티</h1></div><BoardSkeleton/></div>}><BoardContent /></Suspense>
+}
 
 function BoardContent() {
   const params = useSearchParams()
   const edition = parseEdition(params.get('edition'))
-  const initialCategory = CATEGORIES.some(c => c.key === params.get('cat')) ? params.get('cat')! : 'all'
-  const [activeCategory, setActiveCategory] = useState(initialCategory)
-  const [posts, setPosts] = useState<any[]>([])
-  const [loading, setLoading] = useState(true)
-  const [loadError, setLoadError] = useState(false)
-  const supabase = createClient()
+  const activeCategory = communityCategory(params.get('cat')).key
   const { regionCode } = useRegion()
+  const [posts, setPosts] = useState<CommunitySummary[]>([])
+  const [loading,setLoading] = useState(true)
+  const [loadError,setLoadError] = useState(false)
+  const [retry,setRetry] = useState(0)
+  const [search,setSearch] = useState('')
+  const [sort,setSort] = useState<'latest'|'replies'|'unanswered'>('latest')
+  const [limit,setLimit] = useState(PAGE_SIZE)
 
-  useEffect(() => setActiveCategory(initialCategory), [initialCategory])
-  const visiblePosts = posts.filter(p => questionMatches(p, edition))
-  useEffect(() => {
-    fetchPosts()
-  }, [activeCategory, regionCode])
-
-  async function fetchPosts() {
+  useEffect(()=>{
+    let active = true
     setLoading(true)
-
-    let query = supabase
-      .from('posts')
-      .select('*, votes(value), comments(id)')
-      .eq('type', 'community')
-      .or('published.is.null,published.eq.true')
-      .or(regionFilter(regionCode))
-      .order('created_at', { ascending: false })
-      .limit(80)
-
-    if (activeCategory !== 'all') {
-      query = query.eq('category', activeCategory)
+    setLoadError(false)
+    setPosts([])
+    async function fetchPosts() {
+      try {
+        const supabase=createClient()
+        const regionFilter=regionCode==='ny'?'region.eq.ny,region.eq.all,region.is.null':`region.eq.${regionCode},region.eq.all`
+        let query = supabase.from('posts').select('id,title,content,town,image_url,created_at,category,users(nickname),votes(value),comments(id)').eq('type','community').or('published.is.null,published.eq.true').or(regionFilter).order('created_at',{ascending:false}).limit(FETCH_LIMIT)
+        if(activeCategory!=='all') query=query.eq('category',activeCategory)
+        const {data,error}=await query
+        if(!active) return
+        if(error){setLoadError(true);return}
+        setPosts((data||[]).map((p:any)=>({
+          id:p.id,title:p.title,content:p.content,town:p.town,category:p.category,created_at:p.created_at,image_url:p.image_url,
+          author:p.users?.nickname||null,likes:p.votes?.filter((v:any)=>v.value===1).length||0,replies:p.comments?.length||0,
+        })))
+      } catch {
+        if(active)setLoadError(true)
+      } finally {
+        if(active)setLoading(false)
+      }
     }
+    fetchPosts()
+    return ()=>{active=false}
+  },[activeCategory,regionCode,retry])
 
-    const { data, error } = await query
+  useEffect(()=>{setLimit(PAGE_SIZE);setSearch('');setSort('latest')},[edition,activeCategory])
+  const localPosts = useMemo(()=>posts.filter(p=>questionMatches(p,edition)),[posts,edition])
+  const visible = useMemo(()=>filterCommunity(localPosts,search,sort),[localPosts,search,sort])
+  const writeLink=editionHref('/write',edition,{category:activeCategory==='all'?undefined:activeCategory})
+  const questionLink=editionHref('/write',edition,{category:'qna'})
 
-    setLoadError(!!error)
-    if (!error && data) {
-      setPosts(data.map((p: any) => ({
-        ...p,
-        vote_score: p.votes?.reduce((sum: number, v: any) => sum + v.value, 0) || 0,
-        comment_count: p.comments?.length || 0,
-      })))
-    }
-    setLoading(false)
-  }
-
-  function timeAgo(date: string) {
-    const seconds = Math.floor((Date.now() - new Date(date).getTime()) / 1000)
-    if (seconds < 60) return '방금'
-    if (seconds < 3600) return `${Math.floor(seconds / 60)}분 전`
-    if (seconds < 86400) return `${Math.floor(seconds / 3600)}시간 전`
-    return `${Math.floor(seconds / 86400)}일 전`
-  }
-
-  return (
-    <div className="max-w-4xl mx-auto px-4 py-8">
-      <div className="flex items-center justify-between mb-6">
-        <h1 className="text-2xl font-bold">{EDITION_LABELS[edition]} 커뮤니티</h1>
-        <Link
-          href={editionHref('/write', edition, {category: activeCategory === 'all' ? undefined : activeCategory})}
-          className="text-sm bg-black text-white px-4 py-1.5 rounded-full hover:bg-gray-800 transition-colors"
-        >
-          글쓰기
-        </Link>
-      </div>
-
-      <nav className="flex gap-2 mb-4" aria-label="커뮤니티 지역">{EDITIONS.map(e => <Link key={e.value} href={editionHref('/board',e.value,{cat:activeCategory})} className={`rounded-full px-4 py-2 text-sm ${edition===e.value?'bg-black text-white':'bg-gray-100'}`}>{e.label}</Link>)}</nav>
-      {/* 카테고리 필터 */}
-      <div className="flex flex-wrap gap-2 mb-6">
-        {CATEGORIES.map((cat) => (
-          <button
-            key={cat.key}
-            onClick={() => setActiveCategory(cat.key)}
-            className={`px-3 py-1.5 text-sm rounded-full whitespace-nowrap transition-colors ${
-              activeCategory === cat.key
-                ? 'bg-black text-white'
-                : 'bg-gray-100 text-secondary hover:bg-gray-200'
-            }`}
-          >
-            {cat.label}
-          </button>
-        ))}
-
-        {/* 구분선 - 모바인에서는 숨김 */}
-        <div className="hidden sm:block w-px bg-gray-300 mx-1 self-stretch" />
-
-        {/* 매물 탭 (별도 페이지 링크) */}
-        {LISTING_TABS.map((tab) => (
-          <Link
-            key={tab.href}
-            href={tab.href}
-            className="px-3 py-1.5 text-sm rounded-full whitespace-nowrap transition-colors bg-orange-50 text-orange-600 hover:bg-orange-100 border border-orange-200 flex items-center gap-1"
-          >
-            🏠 {tab.label}
-          </Link>
-        ))}
-      </div>
-
-      {/* 게시글 목록 */}
-      {loading ? (
-        <div className="text-center py-12 text-muted text-sm">불러오는 중...</div>
-      ) : loadError ? <p className="text-center py-12 text-sm text-gray-500">게시글을 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.</p> : visiblePosts.length === 0 ? (
-        <div className="text-center py-12">
-          <p className="text-muted text-sm mb-4">아직 게시글이 없습니다.</p>
-          <Link
-            href={editionHref('/write', edition, {category: activeCategory === 'all' ? undefined : activeCategory})}
-            className="text-sm bg-black text-white px-4 py-1.5 rounded-full hover:bg-gray-800"
-          >
-            첫 글 작성하기
-          </Link>
-        </div>
-      ) : (
-        <div className="divide-y divide-border">
-          {visiblePosts.map((post) => (
-            <Link
-              key={post.id}
-              href={`/post/${post.id}`}
-              className="block py-4 hover:bg-gray-50 px-2 -mx-2 rounded transition-colors"
-            >
-              <div className="flex items-start gap-3">
-                <div className="flex flex-col items-center text-xs text-muted pt-0.5 w-8 shrink-0">
-                  <span>▲</span>
-                  <span className="font-medium text-primary">{post.vote_score}</span>
-                </div>
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-center gap-2 mb-1">
-                    <span className="text-xs px-1.5 py-0.5 bg-gray-100 rounded text-muted">
-                      {CATEGORIES.find(c => c.key === post.category)?.label || post.category}
-                    </span>
-                  </div>
-                  <h3 className="text-sm font-medium truncate">{post.title}</h3>
-                  <div className="flex items-center gap-3 mt-1.5 text-xs text-muted">
-                    <span>{timeAgo(post.created_at)}</span>
-                    <span>💬 {post.comment_count}</span>
-                  </div>
-                </div>
-              </div>
-            </Link>
-          ))}
-        </div>
-      )}
+  return <div className="mag-wrap community-page">
+    <div className="community-page-header">
+      <div><h1>{edition==='all'?'동네 커뮤니티':`${EDITION_LABELS[edition]} 커뮤니티`}</h1><p>뉴욕·뉴저지 이웃과 집, 이사, 동네 생활에 관한 이야기를 나누세요.</p></div>
+      <Link href={writeLink} className="community-primary"><span aria-hidden="true">＋</span> 글쓰기</Link>
     </div>
-  )
+    <div className="community-layout">
+      <div className="community-feed">
+        <div className="community-composer">
+          <div className="community-composer-icon"><Bubble size={29}/></div>
+          <div className="community-composer-text"><strong>우리 동네에 물어보세요.</strong><p>집을 구하거나 이사를 준비할 때 궁금했던 것들</p></div>
+          <Link href={questionLink} className="community-primary">질문하기 <span aria-hidden="true">→</span></Link>
+        </div>
+        <nav className="community-tabs" aria-label="커뮤니티 게시판">
+          {COMMUNITY_CATEGORIES.map(c=><Link href={boardHref(edition,c.key)} key={c.key} className={c.key===activeCategory?'selected':''} aria-current={c.key===activeCategory?'page':undefined}>{c.label}</Link>)}
+        </nav>
+        <div className="community-toolbar">
+          <div className="community-feed-title"><h2>{activeCategory==='all'?'최근 이야기':communityCategory(activeCategory).label}</h2>{!loading&&!loadError&&<span>{visible.length}개{posts.length===FETCH_LIMIT?' (최근 글 기준)':''}</span>}</div>
+          <div className="community-filter-controls">
+            <label className="community-feed-search"><SearchIcon/><input aria-label="불러온 게시글 검색" type="search" placeholder="최근 글 검색" value={search} onChange={e=>{setSearch(e.target.value);setLimit(PAGE_SIZE)}}/></label>
+            <select aria-label="게시글 정렬" value={sort} onChange={e=>{setSort(e.target.value as typeof sort);setLimit(PAGE_SIZE)}}>
+              <option value="latest">최신순</option><option value="replies">댓글 많은 순</option>{['all','qna'].includes(activeCategory)&&<option value="unanswered">답변 없는 질문</option>}
+            </select>
+          </div>
+        </div>
+        {loading?<BoardSkeleton/>:loadError?<div className="community-empty"><h3>게시글을 불러오지 못했습니다.</h3><p>잠시 후 다시 시도해 주세요.</p><button type="button" className="community-outline" onClick={()=>setRetry(n=>n+1)}>다시 불러오기</button></div>:visible.length===0?<div className="community-empty"><div className="community-empty-symbol"><Bubble size={32}/></div><h3>{search?'검색 결과가 없습니다.':sort==='unanswered'?'답변이 없는 질문이 없습니다.':'아직 여기에 등록된 글이 없습니다.'}</h3><p>{search?'다른 단어로 검색해 보세요.':'이웃들에게 첫 이야기를 남겨보세요.'}</p>{search?<button type="button" className="community-outline" onClick={()=>setSearch('')}>검색 초기화</button>:<div className="community-empty-actions"><Link href={writeLink} className="community-primary">글쓰기</Link>{edition!=='all'&&<Link href={boardHref('all',activeCategory)} className="community-outline">전체 지역 보기</Link>}</div>}</div>:<div className="community-threads" role="feed" aria-label="게시글 목록">{visible.slice(0,limit).map(p=><ThreadCard key={p.id} post={p}/>)}</div>}
+        {!loading&&!loadError&&visible.length>limit&&<button type="button" className="community-more" onClick={()=>setLimit(n=>n+PAGE_SIZE)}>이야기 더 보기 <span>↓</span></button>}
+      </div>
+      <SideRail edition={edition} posts={localPosts} loading={loading} error={loadError} category={activeCategory}/>
+    </div>
+  </div>
 }
