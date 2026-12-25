@@ -1,3 +1,4 @@
+import { articleMatches, editionHref } from '@/lib/editions'
 import { Metadata } from 'next'
 import Link from 'next/link'
 import { createServerSupabase } from '@/lib/supabase-server'
@@ -58,7 +59,7 @@ export default async function NYRealEstatePillarPage() {
     .order('created_at', { ascending: false })
     .limit(30)
 
-  const articles: PostSummary[] = posts || []
+  const articles: PostSummary[] = (posts || []).filter(p => articleMatches(p, 'ny'))
   const byCategory = (cat: string) => articles.filter(a => a.category === cat).slice(0, 4)
 
   const articleLd = {
@@ -354,13 +355,7 @@ export default async function NYRealEstatePillarPage() {
         <section id="mortgage" className="mb-12 scroll-mt-20">
           <h2 className="text-2xl font-bold text-gray-900 mb-4">4. 모기지·자금 조달</h2>
           <div className="space-y-4 text-gray-800 leading-relaxed">
-            <p>2026년 5월 기준 NY 모기지 평균 금리:</p>
-            <ul className="list-disc list-inside space-y-1 text-gray-700">
-              <li>30년 고정 Conventional: 연 <strong>5.8~6.5%</strong></li>
-              <li>15년 고정: 연 <strong>5.2~5.8%</strong></li>
-              <li>점보 모기지 ($806,500 초과): 연 <strong>5.8~6.8%</strong></li>
-              <li>Co-op 전용 융자: 연 <strong>6.0~6.8%</strong> (Condo보다 약간 높음)</li>
-            </ul>
+            <p>모기지 금리는 계속 변동됩니다. <Link href={editionHref('/','ny',{category:'finance'})} className="font-semibold text-[#d9411e] underline">최신 주택융자 기사 확인하기</Link></p>
             <p>
               <strong>NY 특수 — Mortgage Recording Tax</strong>: Condo·Townhouse·단독주택 매수 시 모기지 금액에 대해 약 2.05% 세금 부과. $1M 모기지의 경우 $20,500. Co-op은 부동산 직접 소유가 아니므로 해당 안 됨 (Co-op이 클로징 비용 적은 큰 이유).
             </p>
@@ -377,7 +372,7 @@ export default async function NYRealEstatePillarPage() {
             </div>
           )}
           <div className="mt-6">
-            <Link href="/mortgage" className="text-[#FF6B35] hover:underline font-medium">뉴욕 한인 모기지 브로커 보기 →</Link>
+            <Link href={editionHref('/mortgage','ny')} className="text-[#FF6B35] hover:underline font-medium">뉴욕 한인 모기지 브로커 보기 →</Link>
           </div>
         </section>
 
@@ -466,7 +461,7 @@ export default async function NYRealEstatePillarPage() {
               👉 NY 한인 부동산 에이전트 전체 디렉토리에서 지역·전문분야별로 검색하실 수 있습니다.
             </p>
             <Link
-              href="/realtors"
+              href={editionHref('/realtors','ny')}
               className="inline-block bg-[#FF6B35] hover:bg-[#e55a2b] text-white font-semibold px-6 py-2.5 rounded-lg transition"
             >
               에이전트 전체 보기
@@ -495,15 +490,15 @@ export default async function NYRealEstatePillarPage() {
               <p className="font-semibold text-gray-900">뉴저지 부동산 완벽 가이드</p>
               <p className="text-sm text-gray-600 mt-1">NJ 매수 절차·동네·학군·재산세 종합</p>
             </Link>
-            <Link href="/realtors" className="block p-4 bg-white border border-gray-200 rounded-lg hover:shadow-md transition">
+            <Link href={editionHref('/realtors','ny')} className="block p-4 bg-white border border-gray-200 rounded-lg hover:shadow-md transition">
               <p className="font-semibold text-gray-900">한인 부동산 에이전트</p>
               <p className="text-sm text-gray-600 mt-1">NY·NJ 등록 에이전트 전체</p>
             </Link>
-            <Link href="/mortgage" className="block p-4 bg-white border border-gray-200 rounded-lg hover:shadow-md transition">
+            <Link href={editionHref('/mortgage','ny')} className="block p-4 bg-white border border-gray-200 rounded-lg hover:shadow-md transition">
               <p className="font-semibold text-gray-900">한인 모기지 브로커</p>
               <p className="text-sm text-gray-600 mt-1">NY·NJ 모기지 전문가</p>
             </Link>
-            <Link href="/lawyers" className="block p-4 bg-white border border-gray-200 rounded-lg hover:shadow-md transition">
+            <Link href={editionHref('/lawyers','ny')} className="block p-4 bg-white border border-gray-200 rounded-lg hover:shadow-md transition">
               <p className="font-semibold text-gray-900">한인 부동산 변호사</p>
               <p className="text-sm text-gray-600 mt-1">계약 검토·closing 전문</p>
             </Link>
@@ -518,13 +513,13 @@ export default async function NYRealEstatePillarPage() {
           </p>
           <div className="flex flex-wrap justify-center gap-3">
             <Link
-              href="/realtors"
+              href={editionHref('/realtors','ny')}
               className="inline-block bg-[#FF6B35] hover:bg-[#e55a2b] text-white font-semibold px-6 py-3 rounded-lg transition"
             >
               에이전트 찾기
             </Link>
             <Link
-              href="/mortgage"
+              href={editionHref('/mortgage','ny')}
               className="inline-block bg-white hover:bg-gray-100 text-gray-900 font-semibold px-6 py-3 rounded-lg transition"
             >
               모기지 상담

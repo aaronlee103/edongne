@@ -1,304 +1,76 @@
 'use client'
 
 import Link from 'next/link'
-import { useState, useEffect, useRef } from 'react'
-import { useSearchParams, usePathname, useRouter } from 'next/navigation'
+import { useState, useEffect } from 'react'
+import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import { createClient } from '@/lib/supabase-client'
-import { useRegion } from '@/context/RegionContext'
-
-const NAV_ITEMS = [
-  { href: '/board', label: '커뮤니티' },
-  { href: '/realtors', label: '부동산' },
-  { href: '/builders', label: '건축/인테리어' },
-  { href: '/lawyers', label: '변호사' },
-  { href: '/mortgage', label: '융자' },
-  { href: '/movers', label: '이사' },
-]
-
-const ISSUE_CATEGORIES = [
-  { key: 'all', label: '전체' },
-  { key: 'editor', label: '에디터 픽' },
-  { key: 'neighborhood', label: '이동네어때' },
-  { key: 'realestate', label: '부동산' },
-  { key: 'legal', label: '부동산 법률' },
-  { key: 'living', label: '생활정보' },
-  { key: 'construction', label: '건축/인테리어' },
-  { key: 'finance', label: '주택융자' },
-]
+import { EDITIONS, parseEdition, editionHref } from '@/lib/editions'
 
 export default function Header() {
-  const [mobileOpen, setMobileOpen] = useState(false)
-  const [user, setUser] = useState<any>(null)
-  const [role, setRole] = useState<string>('user')
-  const [searchOpen, setSearchOpen] = useState(false)
-  const [searchQuery, setSearchQuery] = useState('')
-  const [regionOpen, setRegionOpen] = useState(false)
-  const regionRef = useRef<HTMLDivElement>(null)
-  const supabase = createClient()
-  const searchParams = useSearchParams()
-  const pathname = usePathname()
-  const router = useRouter()
-  const currentCategory = searchParams.get('category') || 'all'
-  const { region, setRegionCode, allRegions } = useRegion()
-
-  const roleCacheRef = useRef<Record<string, string>>({})
-
-  async function fetchRole(uid: string) {
-    // Return cached role if available
-    if (roleCacheRef.current[uid]) {
-      setRole(roleCacheRef.current[uid])
-      return
-    }
-    const { data } = await supabase
-      .from('users')
-      .select('role')
-      .eq('id', uid)
-      .single()
-    if (data?.role) {
-      roleCacheRef.current[uid] = data.role
-      setRole(data.role)
-    }
-  }
-
-  useEffect(() => {
-    // Use getSession() instead of getUser() — reads from local cache, no network request
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      const currentUser = session?.user ?? null
-      setUser(currentUser)
-      if (currentUser) fetchRole(currentUser.id)
-    })
-
-    // Auth state changes (login/logout) are handled reactively
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
-      setUser(session?.user ?? null)
-      if (session?.user) fetchRole(session.user.id)
-      else setRole('user')
-    })
-
-    return () => subscription.unsubscribe()
-  }, [])
-
-  // Close region dropdown on outside click
-  useEffect(() => {
-    function handleClickOutside(e: MouseEvent) {
-      if (regionRef.current && !regionRef.current.contains(e.target as Node)) {
-        setRegionOpen(false)
+  const [menuOpen,setMenuOpen]=useState(false)
+  const [searchOpen,setSearchOpen]=useState(false)
+  const [search,setSearch]=useState('')
+  const [user,setUser]=useState<any>(null)
+  const [role,setRole]=useState('user')
+  const params=useSearchParams()
+  const path=usePathname()
+  const router=useRouter()
+  const edition=parseEdition(params.get('edition'))
+  const category=params.get('category')||'all'
+  const section=params.get('section')||''
+  useEffect(()=>{
+    const supabase=createClient()
+    let active=true
+    const update=async(session:any)=>{
+      if(!active)return
+      const next=session?.user||null
+      setUser(next)
+      setRole('user')
+      if(next){
+        const {data}=await supabase.from('users').select('role').eq('id',next.id).single()
+        if(active&&data?.role)setRole(data.role)
       }
     }
-    document.addEventListener('mousedown', handleClickOutside)
-    return () => document.removeEventListener('mousedown', handleClickOutside)
-  }, [])
-
-  const handleLogout = async () => {
-    await supabase.auth.signOut()
-    setUser(null)
-    window.location.href = '/'
-  }
-
-  const handleSearch = (e: React.FormEvent) => {
-    e.preventDefault()
-    if (searchQuery.trim()) {
-      router.push(`/?search=${encodeURIComponent(searchQuery.trim())}`)
-      setSearchOpen(false)
-      setSearchQuery('')
-    }
-  }
-
-  return (
-    <header className="border-b border-border sticky top-0 bg-white z-50">
-      <div className="max-w-6xl mx-auto px-4">
-        <div className="flex items-center justify-between h-14">
-          <div className="flex items-center gap-1.5">
-            <Link href="/" className="block shrink-0">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src="/logo.svg" alt="이동네" width={97} height={40} className="h-10 w-auto" />
-            </Link>
-            {/* 뉴욕/뉴저지 전용 — 지역 선택 없이 표시만 한다 */}
-            <span className="text-xs text-muted px-1.5 py-0.5">{region.name_ko}</span>
-          </div>
-
-          <nav className="hidden md:flex items-center gap-6">
-            {NAV_ITEMS.map((item) => (
-              <Link
-                key={item.href}
-                href={item.href}
-                className="text-sm text-secondary hover:text-primary transition-colors"
-              >
-                {item.label}
-              </Link>
-            ))}
-          </nav>
-
-          <div className="flex items-center gap-3">
-            {/* 데스크톱: 로그인 상태 버튼들 */}
-            {user ? (
-              <div className="hidden md:flex items-center gap-2">
-                <Link
-                  href="/write"
-                  className="text-sm bg-black text-white px-4 py-1.5 rounded-full hover:bg-gray-800 transition-colors"
-                >
-                  글쓰기
-                </Link>
-                <Link href="/mypage" className="text-sm text-secondary hover:text-primary">
-                  마이페이지
-                </Link>
-                {(role === 'super' || role === 'editor') && (
-                  <Link href="/admin" className="text-sm text-secondary hover:text-primary">
-                    관리
-                  </Link>
-                )}
-                <button
-                  onClick={handleLogout}
-                  className="text-sm text-muted hover:text-primary"
-                >
-                  로그아웃
-                </button>
-              </div>
-            ) : (
-              <Link
-                href="/auth"
-                className="text-sm bg-black text-white px-4 py-1.5 rounded-full hover:bg-gray-800 transition-colors"
-              >
-                로그인
-              </Link>
-            )}
-
-            {/* 모바일: 햄버거 메뉴 (로그인 시에도 표시) */}
-            <button
-              className="md:hidden p-2"
-              onClick={() => setMobileOpen(!mobileOpen)}
-              aria-label="메뉴"
-            >
-              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                {mobileOpen ? (
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-                ) : (
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" />
-                )}
-              </svg>
-            </button>
-          </div>
-        </div>
-
-        {mobileOpen && (
-          <nav className="md:hidden border-t border-border py-3 space-y-1">
-            {user && (
-              <>
-                <Link
-                  href="/write"
-                  className="block px-2 py-2 text-sm font-medium text-primary hover:bg-gray-50 rounded"
-                  onClick={() => setMobileOpen(false)}
-                >
-                  글쓰기
-                </Link>
-                <Link
-                  href="/mypage"
-                  className="block px-2 py-2 text-sm text-secondary hover:text-primary hover:bg-gray-50 rounded"
-                  onClick={() => setMobileOpen(false)}
-                >
-                  마이페이지
-                </Link>
-                {(role === 'super' || role === 'editor') && (
-                  <Link
-                    href="/admin"
-                    className="block px-2 py-2 text-sm text-secondary hover:text-primary hover:bg-gray-50 rounded"
-                    onClick={() => setMobileOpen(false)}
-                  >
-                    관리
-                  </Link>
-                )}
-                <div className="border-b border-border my-1" />
-              </>
-            )}
-            {NAV_ITEMS.map((item) => (
-              <Link
-                key={item.href}
-                href={item.href}
-                className="block px-2 py-2 text-sm text-secondary hover:text-primary hover:bg-gray-50 rounded"
-                onClick={() => setMobileOpen(false)}
-              >
-                {item.label}
-              </Link>
-            ))}
-            {user && (
-              <>
-                <div className="border-b border-border my-1" />
-                <button
-                  onClick={() => { handleLogout(); setMobileOpen(false) }}
-                  className="block w-full text-left px-2 py-2 text-sm text-muted hover:text-primary hover:bg-gray-50 rounded"
-                >
-                  로그아웃
-                </button>
-              </>
-            )}
-          </nav>
-        )}
+    supabase.auth.getSession().then(({data})=>update(data.session))
+    const {data:{subscription}}=supabase.auth.onAuthStateChange((_event,session)=>{setTimeout(()=>update(session),0)})
+    return ()=>{active=false;subscription.unsubscribe()}
+  },[])
+  useEffect(()=>{setMenuOpen(false);setSearchOpen(false)},[path,edition,category,section])
+  const nav=[
+    {label:'홈',href:editionHref('/',edition),active:path==='/'&&category==='all'&&!section&&!params.get('search')},
+    {label:'동네 탐색',href:editionHref('/',edition,{section:'town'}),active:path==='/'&&(section==='town'||category==='neighborhood')},
+    {label:'부동산',href:editionHref('/',edition,{category:'realestate'}),active:path==='/'&&category==='realestate'},
+    {label:'주택융자',href:editionHref('/',edition,{category:'finance'}),active:path==='/'&&category==='finance'},
+    {label:'법률·세금',href:editionHref('/',edition,{category:'legal'}),active:path==='/'&&category==='legal'},
+    {label:'집 관리',href:editionHref('/',edition,{category:'homecare'}),active:path==='/'&&['homecare','living','construction'].includes(category)},
+    {label:'커뮤니티',href:editionHref('/board',edition),active:path==='/board'||path==='/write'},
+    {label:'전문가 찾기',href:editionHref('/realtors',edition),active:['/realtors','/builders','/lawyers','/mortgage','/movers'].includes(path)},
+  ]
+  function submitSearch(e:React.FormEvent){e.preventDefault();if(!search.trim())return;router.push(editionHref('/',edition,{search:search.trim()}));setSearchOpen(false);setSearch('')}
+  async function logout(){await createClient().auth.signOut();setUser(null);window.location.href='/'}
+  return <header className="mag-header">
+    <div className="mag-wrap mag-topbar"><span>뉴욕·뉴저지 부동산 매거진</span><div className="mag-toplinks">
+      <Link href="#newsletter">뉴스레터</Link>
+      {user?<><Link href="/mypage">마이페이지</Link>{['super','editor'].includes(role)&&<Link href="/admin">관리</Link>}<button onClick={logout}>로그아웃</button></>:<Link href="/auth">로그인</Link>}
+    </div></div>
+    <div className="mag-wrap mag-masthead">
+      <Link href="/" className="mag-brand"><img src="/logo.svg" alt="이동네" width="139" height="58"/></Link>
+      <nav className="mag-editions" aria-label="지역 매거진">
+        {EDITIONS.map(e=><Link key={e.value} href={editionHref('/',e.value)} className={edition===e.value?'selected':''} aria-current={edition===e.value?'page':undefined}>{e.label}<span>{e.english}</span></Link>)}
+      </nav>
+      <div className="mag-head-actions">
+        <button type="button" className="mag-search-toggle" onClick={()=>setSearchOpen(v=>!v)} aria-expanded={searchOpen} aria-label="기사 검색"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5" strokeLinecap="round"/></svg><span>검색</span></button>
+        <Link className="mag-solid" href="/pricing">광고 문의</Link>
+        <button type="button" className="mag-menu" aria-label="추가 메뉴" aria-expanded={menuOpen} onClick={()=>setMenuOpen(v=>!v)}>☰</button>
       </div>
-
-      {/* 카테고리 �m + 검색 (2번째 줄) */}
-      <div className="border-t border-border bg-white">
-        <div className="max-w-6xl mx-auto px-4">
-          <div className="flex items-center gap-1 py-2">
-            <div className="flex items-center gap-1 overflow-x-auto flex-1">
-              {ISSUE_CATEGORIES.map((cat) => (
-                <button
-                  key={cat.key}
-                  onClick={() => {
-                    const base = cat.key === 'all' ? '/' : `/?category=${cat.key}`
-                    // 같은 카테고리 재클릭 시에도 searchParams가 변하도록 타임스탬프 추가
-                    const separator = base.includes('?') ? '&' : '?'
-                    router.push(`${base}${separator}_t=${Date.now()}`)
-                    window.scrollTo(0, 0)
-                  }}
-                  className={`px-3 py-2 text-sm whitespace-nowrap rounded-full transition-colors ${
-                    (pathname === '/' && currentCategory === cat.key) || (pathname === '/' && cat.key === 'all' && !searchParams.get('category'))
-                      ? 'bg-black text-white font-medium'
-                      : 'text-secondary hover:text-primary hover:bg-gray-100'
-                  }`}
-                >
-                  {cat.label}
-                </button>
-              ))}
-            </div>
-
-            {/* 검색 버튼 */}
-            <div className="flex items-center ml-2 shrink-0">
-              {searchOpen ? (
-                <form onSubmit={handleSearch} className="flex items-center gap-1">
-                  <input
-                    type="text"
-                    value={searchQuery}
-                    onChange={(e) => setSearchQuery(e.target.value)}
-                    placeholder="검색어 입력..."
-                    className="w-32 sm:w-40 px-3 py-1.5 text-sm border border-border rounded-full focus:outline-none focus:ring-1 focus:ring-black"
-                    autoFocus
-                  />
-                  <button type="submit" className="p-2 hover:bg-gray-100 rounded-full">
-                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-                    </svg>
-                  </button>
-                  <button type="button" onClick={() => { setSearchOpen(false); setSearchQuery('') }} className="p-2 hover:bg-gray-100 rounded-full">
-                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-                    </svg>
-                  </button>
-                </form>
-              ) : (
-                <button
-                  onClick={() => setSearchOpen(true)}
-                  className="flex items-center gap-1 px-3 py-2 text-sm text-secondary hover:text-primary hover:bg-gray-100 rounded-full transition-colors"
-                >
-                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-                  </svg>
-                  <span className="hidden sm:inline">검색</span>
-                </button>
-              )}
-            </div>
-          </div>
-        </div>
-      </div>
-    </header>
-  )
+    </div>
+    <div className="mag-nav-border"><nav className="mag-wrap mag-mainnav" aria-label="부동산 카테고리">{nav.map(item=><Link href={item.href} key={item.label} className={item.active?'active':''} aria-current={item.active?'page':undefined}>{item.label}</Link>)}</nav></div>
+    {menuOpen&&<nav className="mag-wrap mag-extra-nav" aria-label="추가 메뉴">
+      <Link href={editionHref('/',edition,{category:'editor'})}>에디터 픽</Link><Link href={editionHref('/',edition,{category:'neighborhood'})}>이동네어때</Link>
+      <Link href={editionHref('/',edition,{category:'living'})}>생활정보</Link><Link href={editionHref('/',edition,{category:'construction'})}>건축·인테리어</Link>
+      <Link href={editionHref('/mortgage',edition)}>융자 업체</Link><Link href={editionHref('/lawyers',edition)}>변호사</Link><Link href={editionHref('/builders',edition)}>건축 업체</Link><Link href={editionHref('/movers',edition)}>이사</Link>
+      <Link href="/listings">매물</Link><Link href="/business-register">업체 등록</Link>{user&&<Link href={editionHref('/write',edition)}>글쓰기</Link>}
+    </nav>}
+    {searchOpen&&<form className="mag-wrap mag-searchbar" onSubmit={submitSearch}><input type="search" value={search} onChange={e=>setSearch(e.target.value)} aria-label="검색어" placeholder="동네, 시세, 부동산 정보를 검색하세요" autoFocus/><button className="mag-solid" type="submit">검색</button><button type="button" onClick={()=>setSearchOpen(false)}>닫기</button></form>}
+  </header>
 }

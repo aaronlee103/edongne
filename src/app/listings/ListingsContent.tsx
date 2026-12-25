@@ -183,7 +183,7 @@ export default function ListingsContent() {
                           <span>🛏 {listing.bedrooms === 0 ? '스튜디오' : `${listing.bedrooms}BR`}</span>
                         )}
                         {listing.bathrooms && <span>🚿 {listing.bathrooms}BA</span>}
-                        {listing.sqft && <span>📐 t�isting.sqft}sqft</span>}
+                        {listing.sqft && <span>📐 {listing.sqft}sqft</span>}
                         {listing.property_type && (
                           <span className="ml-auto text-gray-400">
                             {PROPERTY_TYPE_LABELS[listing.property_type] || listing.property_type}

@@ -5,7 +5,7 @@ import Image from 'next/image'
 import { useState, useEffect } from 'react'
 import { useParams, useRouter } from 'next/navigation'
 import { createClient } from '@/lib/supabase-client'
-import AdBanner from '@/components/AdBanner'
+import { classifyEdition, editionHref, EDITION_LABELS, type Edition } from '@/lib/editions'
 
 const CATEGORIES: Record<string, string> = {
   free: '자유', qna: '질문답변', info: '정보', buysell: '사고팔고',
@@ -98,16 +98,6 @@ function renderMarkdown(text: string): string {
   return '<p class="mb-4">' + html + '</p>'
 }
 
-function insertInlineAd(htmlContent: string): string {
-  const parts = htmlContent.split('</p>')
-  if (parts.length > 6) {
-    const adHtml = '<div class="my-8 border border-border rounded-lg p-5 bg-gray-50 text-center"><p class="text-xs text-muted mb-1">AD</p><p class="text-sm font-bold mb-1">뉴욕·뉴저지 한인에게 업체를 알리세요</p><p class="text-xs text-muted mb-3">이동네 매거진 광고 · 첫 광고 시 프리미엄 할인</p><a href="/contact" class="text-xs bg-black text-white px-4 py-1.5 rounded-full hover:bg-gray-800 transition-colors inline-block">광고 문의 →</a></div>'
-    const midPoint = Math.floor(parts.length / 2)
-    parts.splice(midPoint, 0, adHtml)
-  }
-  return parts.join('</p>')
-}
-
 export default function PostContent({ initialPost }: { initialPost?: any }) {
   const params = useParams()
   const router = useRouter()
@@ -135,7 +125,7 @@ export default function PostContent({ initialPost }: { initialPost?: any }) {
     // 병렬로 보조 데이터 로드 (댓글, 좋아요, 인증, 관련글)
     async function loadAll() {
       // 서버에서 post를 이미 받았으면 post 쿼리 생략
-      const queries: Promise<any>[] = [
+      const queries: PromiseLike<any>[] = [
         supabase.auth.getSession(),
         supabase.from('comments').select('*, users(nickname, avatar_animal)').eq('post_id', postId).order('created_at', { ascending: true }),
         supabase.from('votes').select('id, user_id').eq('post_id', postId).eq('value', 1),
@@ -165,10 +155,9 @@ export default function PostContent({ initialPost }: { initialPost?: any }) {
         setPost({ ...data, vote_score: data.votes?.reduce((sum: number, v: any) => sum + v.value, 0) || 0 })
       }
 
-      // 조회수 업데이트 + 관련 글 로드 (3-tier fallback)
+      // 관련 글 로드 (3-tier fallback)
       const currentPost = initialPost || postResult?.data
       if (currentPost) {
-        supabase.from('posts').update({ views: (currentPost.views || 0) + 1 }).eq('id', postId)
         const currentRegion = currentPost.region || 'ny'
         const regionList = currentRegion === 'all' ? null : [currentRegion, 'all']
 
@@ -283,6 +272,12 @@ export default function PostContent({ initialPost }: { initialPost?: any }) {
   const authorNickname = post.users?.nickname || '익명'
   const authorAvatar = AVATAR_EMOJI[post.users?.avatar_animal] || '🐻'
   const isMagazine = post.type === 'magazine' || post.type === 'notice'
+  const classified = classifyEdition(post)
+  const edition: Edition = classified === 'ny' || classified === 'nj' ? classified : 'all'
+  const expert = post.category === 'finance' ? { href: '/mortgage', label: '주택융자 전문가' }
+    : post.category === 'legal' ? { href: '/lawyers', label: '부동산 변호사' }
+    : post.category === 'construction' || post.category === 'living' ? { href: '/builders', label: '건축·인테리어 전문가' }
+    : { href: '/realtors', label: '부동산 전문가' }
 
   return (
     <div className="max-w-5xl mx-auto px-4 py-8">
@@ -291,9 +286,10 @@ export default function PostContent({ initialPost }: { initialPost?: any }) {
         <div className="min-w-0">
           <article className="mb-8">
             <div className="flex items-center gap-2 mb-3">
+              {isMagazine && <Link href={editionHref('/',edition)} className="text-xs font-semibold text-[#d9411e]">{EDITION_LABELS[edition]}</Link>}
               <span className="text-xs px-2 py-0.5 bg-gray-100 rounded">{CATEGORIES[post.category] || post.category}</span>
             </div>
-            <h1 className="text-2xl font-bold mb-4">{post.title}</h1>
+            <h1 className="text-2xl md:text-4xl font-bold mb-4 leading-tight tracking-tight break-words">{post.title}</h1>
             <div className="flex items-center justify-between mb-6">
               <div className="flex items-center gap-3 text-sm text-muted">
                 <span className="flex items-center gap-1">
@@ -301,7 +297,6 @@ export default function PostContent({ initialPost }: { initialPost?: any }) {
                   <span className="font-medium text-primary">{authorNickname}</span>
                 </span>
                 <span>{new Date(post.created_at).toLocaleDateString('ko-KR')}</span>
-                <span>조회 {post.views || 0}</span>
               </div>
               {canEdit && (
                 <div className="flex items-center gap-2">
@@ -325,11 +320,17 @@ export default function PostContent({ initialPost }: { initialPost?: any }) {
             )}
 
             {isMagazine ? (
-              <div className="prose prose-sm max-w-none text-sm leading-relaxed" dangerouslySetInnerHTML={{ __html: insertInlineAd(renderMarkdown(stripLeadingThumbnailImage(post.content, post.thumbnail))) }} />
+              <div className="prose prose-sm max-w-none text-sm leading-relaxed" dangerouslySetInnerHTML={{ __html: renderMarkdown(stripLeadingThumbnailImage(post.content, post.thumbnail)) }} />
             ) : (
               <div className="prose prose-sm max-w-none whitespace-pre-wrap text-sm leading-relaxed">{post.content}</div>
             )}
 
+            {isMagazine && (
+              <div className="mt-8 p-5 rounded border border-border bg-[#f5f5f0] flex flex-wrap gap-3 items-center justify-between">
+                <div><p className="text-xs font-semibold text-gray-500 mb-1">관련 전문가 찾기</p><p className="font-bold">{EDITION_LABELS[edition]} {expert.label}</p></div>
+                <Link href={editionHref(expert.href,edition)} className="mag-solid">전문가 보기</Link>
+              </div>
+            )}
             {authorNickname === '이동네' && (
                   <div className="mt-8 pt-4 border-t border-gray-200">
                     <p className="text-xs text-gray-400">© 2026 이동네 edongne.com — 무단 전재 및 재배포 금지</p>
@@ -395,7 +396,11 @@ export default function PostContent({ initialPost }: { initialPost?: any }) {
         {/* Sidebar - magazine only */}
         {isMagazine && (
           <aside className="hidden md:block"><div className="sticky top-20 space-y-6">
-            <AdBanner variant="sidebar" />
+            <div className="border-y border-border py-4">
+              <p className="font-semibold mb-1">우리 동네 고객에게 알리세요</p>
+              <p className="text-xs text-muted mb-3">이동네 전문가 등록 및 광고 안내</p>
+              <Link href="/pricing" className="text-sm font-semibold underline">광고 상품 보기</Link>
+            </div>
             {relatedPosts.length > 0 && (
               <div>
                 <h3 className="font-bold text-sm mb-3">관련 글</h3>

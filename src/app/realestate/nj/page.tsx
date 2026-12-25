@@ -1,3 +1,4 @@
+import { articleMatches, editionHref } from '@/lib/editions'
 import { Metadata } from 'next'
 import Link from 'next/link'
 import { createServerSupabase } from '@/lib/supabase-server'
@@ -59,7 +60,7 @@ export default async function NJRealEstatePillarPage() {
     .order('created_at', { ascending: false })
     .limit(30)
 
-  const articles: PostSummary[] = posts || []
+  const articles: PostSummary[] = (posts || []).filter(p => articleMatches(p, 'nj'))
   const byCategory = (cat: string) => articles.filter(a => a.category === cat).slice(0, 4)
 
   // JSON-LD: Article + BreadcrumbList + FAQPage
@@ -323,15 +324,7 @@ export default async function NJRealEstatePillarPage() {
         <section id="mortgage" className="mb-12 scroll-mt-20">
           <h2 className="text-2xl font-bold text-gray-900 mb-4">3. 모기지·자금 조달 가이드</h2>
           <div className="space-y-4 text-gray-800 leading-relaxed">
-            <p>
-              2026년 5월 기준 뉴저지 부동산 모기지 평균 금리:
-            </p>
-            <ul className="list-disc list-inside space-y-1 text-gray-700">
-              <li>30년 고정 (Conventional): <strong>연 5.8~6.5%</strong></li>
-              <li>15년 고정: <strong>연 5.2~5.8%</strong></li>
-              <li>5/1 ARM (변동): <strong>연 5.4~6.0%</strong></li>
-              <li>점보 모기지 ($806,500 초과 Bergen County): <strong>연 5.8~6.8%</strong></li>
-            </ul>
+            <p>모기지 금리는 계속 변동됩니다. <Link href={editionHref('/','nj',{category:'finance'})} className="font-semibold text-[#d9411e] underline">최신 주택융자 기사 확인하기</Link></p>
             <p>
               <strong>다운페이먼트 권장</strong>: 20% (PMI 회피, 최적 금리). 첫 주택 매수자 평균 6~10%, FHA 대출은 3.5%까지 가능. 한국 본국에서 송금 받는 자금은 60일치 통장 명세서와 송금 증빙(Gift Letter)을 준비해야 모기지 회사가 자산으로 인정합니다.
             </p>
@@ -351,7 +344,7 @@ export default async function NJRealEstatePillarPage() {
             </div>
           )}
           <div className="mt-6">
-            <SectionLink href="/mortgage">뉴저지 한인 모기지 브로커 보기</SectionLink>
+            <SectionLink href={editionHref('/mortgage','nj')}>뉴저지 한인 모기지 브로커 보기</SectionLink>
           </div>
         </section>
 
@@ -477,7 +470,7 @@ export default async function NJRealEstatePillarPage() {
               👉 NJ 한인 부동산 에이전트 전체 디렉토리에서 지역·전문분야별로 검색하실 수 있습니다.
             </p>
             <Link
-              href="/realtors"
+              href={editionHref('/realtors','nj')}
               className="inline-block bg-[#FF6B35] hover:bg-[#e55a2b] text-white font-semibold px-6 py-2.5 rounded-lg transition"
             >
               에이전트 전체 보기
@@ -506,15 +499,15 @@ export default async function NJRealEstatePillarPage() {
               <p className="font-semibold text-gray-900">뉴욕 부동산 완벽 가이드</p>
               <p className="text-sm text-gray-600 mt-1">NY 매수 절차·동네·학군·세금 종합</p>
             </Link>
-            <Link href="/realtors" className="block p-4 bg-white border border-gray-200 rounded-lg hover:shadow-md transition">
+            <Link href={editionHref('/realtors','nj')} className="block p-4 bg-white border border-gray-200 rounded-lg hover:shadow-md transition">
               <p className="font-semibold text-gray-900">한인 부동산 에이전트</p>
               <p className="text-sm text-gray-600 mt-1">NY·NJ 등록 에이전트 전체</p>
             </Link>
-            <Link href="/mortgage" className="block p-4 bg-white border border-gray-200 rounded-lg hover:shadow-md transition">
+            <Link href={editionHref('/mortgage','nj')} className="block p-4 bg-white border border-gray-200 rounded-lg hover:shadow-md transition">
               <p className="font-semibold text-gray-900">한인 모기지 브로커</p>
               <p className="text-sm text-gray-600 mt-1">NY·NJ 모기지 전문가</p>
             </Link>
-            <Link href="/lawyers" className="block p-4 bg-white border border-gray-200 rounded-lg hover:shadow-md transition">
+            <Link href={editionHref('/lawyers','nj')} className="block p-4 bg-white border border-gray-200 rounded-lg hover:shadow-md transition">
               <p className="font-semibold text-gray-900">한인 부동산 변호사</p>
               <p className="text-sm text-gray-600 mt-1">계약 검토·closing 전문</p>
             </Link>
@@ -529,13 +522,13 @@ export default async function NJRealEstatePillarPage() {
           </p>
           <div className="flex flex-wrap justify-center gap-3">
             <Link
-              href="/realtors"
+              href={editionHref('/realtors','nj')}
               className="inline-block bg-[#FF6B35] hover:bg-[#e55a2b] text-white font-semibold px-6 py-3 rounded-lg transition"
             >
               에이전트 찾기
             </Link>
             <Link
-              href="/mortgage"
+              href={editionHref('/mortgage','nj')}
               className="inline-block bg-white hover:bg-gray-100 text-gray-900 font-semibold px-6 py-3 rounded-lg transition"
             >
               모기지 상담
