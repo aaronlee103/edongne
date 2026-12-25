@@ -48,9 +48,9 @@ export default function AdminInquiriesPage() {
 
   return (
     <div>
-      <div className="flex items-center justify-between mb-6">
+      <div className="admin-page-heading">
         <div className="flex items-center gap-3">
-          <h1 className="text-2xl font-bold">문의 관리</h1>
+          <div><h1>문의 관리</h1><p className="admin-view-description">접수된 광고 및 서비스 문의를 확인하세요.</p></div>
           {unreadCount > 0 && (
             <span className="bg-red-500 text-white text-xs px-2 py-0.5 rounded-full">{unreadCount}건 미확인</span>
           )}

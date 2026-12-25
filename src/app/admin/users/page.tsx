@@ -45,8 +45,8 @@ export default function AdminUsersPage() {
 
   return (
     <div>
-      <div className="flex items-center justify-between mb-6">
-        <h1 className="text-2xl font-bold">회원 관리</h1>
+      <div className="admin-page-heading">
+        <div><h1>회원 관리</h1><p>가입 회원과 관리자 권한을 확인하세요.</p></div>
         <span className="text-sm text-muted">{users.length}명</span>
       </div>
 

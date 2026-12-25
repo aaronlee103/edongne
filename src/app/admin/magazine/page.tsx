@@ -1,11 +1,15 @@
 'use client'
 
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect, useRef, Suspense } from 'react'
+import { useSearchParams, useRouter } from 'next/navigation'
 import Link from 'next/link'
 import Image from 'next/image'
 import { createClient } from '@/lib/supabase-client'
 import { uploadImage } from '@/lib/upload'
 import { useAdminRegion } from '@/context/AdminRegionContext'
+import { CATEGORY_LABELS, classifyEdition, EDITION_LABELS } from '@/lib/editions'
+import { splitEditorialHeadline } from '@/lib/article-presentation'
+import AdminIcon from '@/components/admin/AdminIcon'
 
 const MAGAZINE_CATEGORIES = [
   { key: 'editor', label: '에디터 추천' },
@@ -24,195 +28,126 @@ function regionFilterStr(selectedRegion: string) {
   return `region.eq.${selectedRegion},region.eq.all`
 }
 
-export default function AdminMagazinePage() {
+const PAGE_SIZE = 20
+
+export default function AdminMagazinePage(){
+  return <Suspense fallback={<p className="admin-loading">불러오는 중...</p>}><MagazinePageContent/></Suspense>
+}
+
+function MagazinePageContent() {
   const supabase = createClient()
+  const router = useRouter()
+  const params = useSearchParams()
   const { selectedRegion } = useAdminRegion()
   const [posts, setPosts] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
+  const [loadError,setLoadError] = useState(false)
   const [showEditor, setShowEditor] = useState(false)
   const [editingPost, setEditingPost] = useState<any>(null)
-  const [filterCat, setFilterCat] = useState('all')
+  const [filterCat,setFilterCat] = useState('all')
+  const [status,setStatus] = useState('all')
+  const [searchInput,setSearchInput]=useState('')
+  const [search,setSearch]=useState('')
+  const [page,setPage]=useState(0)
+  const [count,setCount]=useState<number|null>(null)
+  const [revision,setRevision]=useState(0)
+  const [saving,setSaving]=useState<string|null>(null)
 
-  useEffect(() => { fetchPosts() }, [filterCat, selectedRegion])
+  useEffect(()=>{
+    if(params.get('new')==='1'){setEditingPost(null);setShowEditor(true)}
+  },[params])
+  useEffect(()=>{
+    let active=true
+    setLoading(true);setLoadError(false);setPosts([])
+    async function load(){
+      try{
+        let query=createClient().from('posts').select('*',{count:'exact'}).in('type',['magazine','notice']).or(regionFilterStr(selectedRegion))
+        if(filterCat!=='all')query=query.eq('category',filterCat)
+        if(status==='public')query=query.or('published.is.null,published.eq.true')
+        else if(status==='private')query=query.eq('published',false)
+        if(search)query=query.ilike('title','%'+search+'%')
+        const {data,error,count}=await query.order('created_at',{ascending:false}).order('id',{ascending:false}).range(page*PAGE_SIZE,(page+1)*PAGE_SIZE-1)
+        if(!active)return
+        if(error){setLoadError(true);return}
+        setPosts(data||[]);setCount(count)
+        if(count!==null&&page>0&&page*PAGE_SIZE>=count)setPage(Math.max(0,Math.ceil(count/PAGE_SIZE)-1))
+      }catch{if(active)setLoadError(true)}
+      finally{if(active)setLoading(false)}
+    }
+    load()
+    return ()=>{active=false}
+  },[filterCat,status,search,page,selectedRegion,revision])
 
-  async function fetchPosts() {
-    setLoading(true)
-    let query = supabase
-      .from('posts')
-      .select('*')
-      .in('type', ['magazine', 'notice'])
-      .or(regionFilterStr(selectedRegion))
-      .order('created_at', { ascending: false })
-      .limit(50)
-    if (filterCat !== 'all') query = query.eq('category', filterCat)
-    const { data } = await query
-    if (data) setPosts(data)
-    setLoading(false)
+  function closeEditor(){
+    setShowEditor(false);setEditingPost(null);setRevision(n=>n+1)
+    if(params.get('new')==='1')router.replace('/admin/magazine')
+  }
+  async function deletePost(id:string){
+    if(saving||!confirm('이 매거진 글을 삭제하시겠습니까?'))return
+    setSaving(id)
+    try{
+      const {error}=await supabase.from('posts').delete().eq('id',id)
+      if(error){alert('삭제 실패: '+error.message);return}
+      setRevision(n=>n+1)
+    }finally{setSaving(null)}
+  }
+  async function togglePublished(id:string,current:boolean|null){
+    if(saving)return
+    const next=current===false
+    if(!confirm(next?'이 글을 공개하시겠습니까?':'이 글을 비공개하시겠습니까?'))return
+    setSaving(id)
+    try{
+      const {error}=await supabase.from('posts').update({published:next}).eq('id',id)
+      if(error){alert('변경 실패: '+error.message);return}
+      setRevision(n=>n+1)
+    }finally{setSaving(null)}
   }
 
-  async function deletePost(id: string) {
-    if (!confirm('삭제하시겠습니까?')) return
-    await supabase.from('posts').delete().eq('id', id)
-    fetchPosts()
-  }
-
-  async function togglePublished(id: string, current: boolean | null) {
-    const newVal = !(current === null || current === true)
-    const { error } = await supabase.from('posts').update({ published: newVal }).eq('id', id)
-    if (error) { alert('변경 실패: ' + error.message); return }
-    setPosts(prev => prev.map(p => p.id === id ? { ...p, published: newVal } : p))
-  }
-
-  return (
-    <div>
-      <div className="flex items-center justify-between mb-6">
-        <h1 className="text-2xl font-bold">매거진 관리</h1>
-        <button
-          onClick={() => { setEditingPost(null); setShowEditor(!showEditor) }}
-          className="bg-black text-white px-4 py-1.5 rounded-full text-sm hover:bg-gray-800"
-        >
-          {showEditor ? '목록 보기' : '+ 새 매거진 글'}
-        </button>
-      </div>
-
-      <div className="flex gap-2 mb-4 flex-wrap">
-        {[
-          { key: 'all', label: '전체' },
-          { key: 'editor', label: '에디터 픽' },
-          { key: 'neighborhood', label: '이동네어때' },
-          { key: 'realestate', label: '부동산' },
-          { key: 'legal', label: '부동산 법률' },
-          { key: 'living', label: '생활정보' },
-          { key: 'construction', label: '건축/인테리어' },
-          { key: 'finance', label: '주택융자' },
-        ].map(cat => (
-          <button
-            key={cat.key}
-            onClick={() => setFilterCat(cat.key)}
-            className={`px-3 py-1 text-xs rounded-full ${filterCat === cat.key ? 'bg-black text-white' : 'bg-gray-100 text-secondary hover:bg-gray-200'}`}
-          >
-            {cat.label}
-          </button>
-        ))}
-      </div>
-
-      {showEditor ? (
-        <MagazineEditor
-          supabase={supabase}
-          editingPost={editingPost}
-          onPublish={() => { setShowEditor(false); setEditingPost(null); fetchPosts() }}
-        />
-      ) : (
-        <div>
-          {loading ? (
-            <p className="text-center py-8 text-muted text-sm">불러오는 중...</p>
-          ) : posts.length === 0 ? (
-            <div className="text-center py-12 border border-dashed border-border rounded-lg">
-              <p className="text-muted text-sm mb-2">매거진 콘텐츠가 없습니다</p>
-              <button onClick={() => setShowEditor(true)} className="text-sm text-primary hover:underline">
-                첫 매거진 글 작성하기
-              </button>
-            </div>
-          ) : (
-            <>
-              {/* 상위 15개: 썸네일 포함 카드 */}
-              <div className="space-y-3">
-                {posts.slice(0, 15).map((post) => (
-                  <div key={post.id} className="flex items-start gap-4 p-4 border border-border rounded-lg hover:bg-gray-50">
-                    {post.thumbnail && (
-                      <Image src={post.thumbnail} alt="" width={80} height={56} className="object-cover rounded" unoptimized />
-                    )}
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-center gap-2 mb-1">
-                        <span className={`text-xs px-1.5 py-0.5 rounded ${post.type === 'notice' ? 'bg-red-100 text-red-700' : 'bg-blue-100 text-blue-700'}`}>
-                          {post.type === 'notice' ? '공지' : '매거진'}
-                        </span>
-                        <span className="text-xs text-muted">{post.category}</span>
-                      </div>
-                      <Link href={`/post/${post.id}`} className="text-sm font-medium hover:underline line-clamp-1">
-                        {post.title}
-                      </Link>
-                      <div className="flex items-center gap-3 mt-1 text-xs text-muted">
-                        <span>{new Date(post.created_at).toLocaleDateString('ko-KR')}</span>
-                        <span>조회 {post.views || 0}</span>
-                        {post.tags?.length > 0 && post.tags.map((t: string) => (
-                          <span key={t} className="bg-gray-100 px-1.5 py-0.5 rounded">#{t}</span>
-                        ))}
-                      </div>
-                    </div>
-                    <div className="flex flex-col gap-1 shrink-0 items-end">
-                      <button
-                        onClick={() => togglePublished(post.id, post.published)}
-                        className={`text-xs px-2 py-0.5 rounded-full ${post.published === false ? 'bg-gray-200 text-gray-500' : 'bg-green-100 text-green-700'}`}
-                      >
-                        {post.published === false ? '비공개' : '공개'}
-                      </button>
-                      <button onClick={() => { setEditingPost(post); setShowEditor(true) }} className="text-xs text-blue-500 hover:underline">수정</button>
-                      <button onClick={() => deletePost(post.id)} className="text-xs text-red-500 hover:underline">삭제</button>
-                    </div>
-                  </div>
-                ))}
-              </div>
-
-              {/* 16번째부터: 번호 리스트 */}
-              {posts.length > 15 && (
-                <div className="mt-6 border border-border rounded-lg overflow-hidden">
-                  <div className="px-4 py-2.5 bg-gray-50 border-b border-border">
-                    <span className="text-xs font-medium text-muted">이전 글 ({posts.length - 15}개)</span>
-                  </div>
-                  <table className="w-full text-sm">
-                    <tbody>
-                      {posts.slice(15).map((post, idx) => (
-                        <tr key={post.id} className="border-b border-border last:border-0 hover:bg-gray-50">
-                          <td className="px-4 py-2 text-xs text-muted w-10 text-center">{idx + 16}</td>
-                          <td className="py-2 pr-2">
-                            <div className="flex items-center gap-2">
-                              <span className={`text-xs px-1.5 py-0.5 rounded shrink-0 ${post.type === 'notice' ? 'bg-red-100 text-red-700' : 'bg-blue-100 text-blue-700'}`}>
-                                {post.type === 'notice' ? '공지' : '매거진'}
-                              </span>
-                              <span className="text-xs text-muted shrink-0">{post.category}</span>
-                              <Link href={`/post/${post.id}`} className="text-sm hover:underline truncate">
-                                {post.title}
-                              </Link>
-                            </div>
-                          </td>
-                          <td className="px-2 py-2 text-xs text-muted whitespace-nowrap">{new Date(post.created_at).toLocaleDateString('ko-KR')}</td>
-                          <td className="px-2 py-2 text-xs text-muted whitespace-nowrap">조회 {post.views || 0}</td>
-                          <td className="px-2 py-2 whitespace-nowrap">
-                            <button
-                              onClick={() => togglePublished(post.id, post.published)}
-                              className={`text-xs px-2 py-0.5 rounded-full ${post.published === false ? 'bg-gray-200 text-gray-500' : 'bg-green-100 text-green-700'}`}
-                            >
-                              {post.published === false ? '비공개' : '공개'}
-                            </button>
-                          </td>
-                          <td className="px-2 py-2 whitespace-nowrap">
-                            <div className="flex gap-2">
-                              <button onClick={() => { setEditingPost(post); setShowEditor(true) }} className="text-xs text-blue-500 hover:underline">수정</button>
-                              <button onClick={() => deletePost(post.id)} className="text-xs text-red-500 hover:underline">삭제</button>
-                            </div>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              )}
-            </>
-          )}
-        </div>
-      )}
+  return <div className="admin-magazine-page">
+    <div className="admin-page-heading">
+      <div><h1>{showEditor?(editingPost?'기사 수정':'새 매거진 글'):'매거진 관리'}</h1><p>{showEditor?'제목, 본문, 대표 이미지와 분류를 관리하세요.':'발행한 기사와 공지를 검색하고 공개 상태를 관리하세요.'}</p></div>
+      {showEditor?<button className="admin-secondary" onClick={closeEditor}><AdminIcon name="left" size={16}/> 목록 보기</button>:<button className="admin-primary" onClick={()=>{setEditingPost(null);setShowEditor(true)}}><AdminIcon name="plus" size={17}/> 새 기사 작성</button>}
     </div>
-  )
+    {showEditor?<div className="admin-panel admin-editor-panel"><MagazineEditor key={editingPost?.id||'new'} supabase={supabase} editingPost={editingPost} onPublish={closeEditor}/></div>:<>
+      <div className="admin-list-toolbar">
+        <div className="admin-filter-tabs" aria-label="기사 카테고리">
+          {[{key:'all',label:'전체'},...MAGAZINE_CATEGORIES].map(c=><button key={c.key} aria-pressed={filterCat===c.key} onClick={()=>{setFilterCat(c.key);setPage(0)}}>{CATEGORY_LABELS[c.key]||c.label}</button>)}
+        </div>
+      </div>
+      <div className="admin-list-toolbar admin-search-toolbar">
+        <div className="admin-list-count">{loading?'불러오는 중':loadError?'조회 실패':count===null?'기사 목록':`전체 ${count.toLocaleString()}개`}</div>
+        <div className="admin-search-controls">
+          <select aria-label="공개 상태" value={status} onChange={e=>{setStatus(e.target.value);setPage(0)}}><option value="all">공개 상태 전체</option><option value="public">공개</option><option value="private">비공개</option></select>
+          <form className="admin-list-search" onSubmit={e=>{e.preventDefault();setSearch(searchInput.trim());setPage(0)}}><input aria-label="기사 제목 검색" placeholder="기사 제목 검색" value={searchInput} onChange={e=>setSearchInput(e.target.value)}/><button type="submit" className="admin-secondary" aria-label="검색"><AdminIcon name="search" size={17}/></button>{search&&<button type="button" className="admin-secondary" onClick={()=>{setSearch('');setSearchInput('');setPage(0)}}>초기화</button>}</form>
+        </div>
+      </div>
+      <div className="admin-list-table"><table><colgroup><col style={{width:'43%'}}/><col style={{width:'12%'}}/><col style={{width:'9%'}}/><col style={{width:'13%'}}/><col style={{width:'10%'}}/><col style={{width:'13%'}}/></colgroup>
+        <thead><tr><th>기사 제목</th><th>카테고리</th><th>지역</th><th>등록일</th><th>공개 상태</th><th>관리</th></tr></thead>
+        <tbody>{loading?<tr><td colSpan={6} className="admin-loading">기사를 불러오는 중입니다.</td></tr>:loadError?<tr><td colSpan={6} className="admin-loading">불러오지 못했습니다. <button className="admin-text-link" onClick={()=>setRevision(n=>n+1)}>다시 시도</button></td></tr>:!posts.length?<tr><td colSpan={6} className="admin-loading">조건에 맞는 기사가 없습니다.</td></tr>:posts.map(post=>{
+          const edition=classifyEdition(post)
+          const {headline,deck}=splitEditorialHeadline(post.title)
+          return <tr key={post.id}>
+            <td><div className="admin-article-cell">{post.thumbnail?<Image src={post.thumbnail} alt="" width={76} height={49} className="admin-article-thumb" unoptimized/>:<div className="admin-article-placeholder"><AdminIcon name="article" size={24}/></div>}<div><Link href={`/post/${post.id}`} title={post.title}>{headline}</Link>{deck&&<span className="admin-list-subtitle" title={deck}>{deck}</span>}</div></div></td>
+            <td className="admin-nowrap">{post.type==='notice'?'공지':CATEGORY_LABELS[post.category]||MAGAZINE_CATEGORIES.find(c=>c.key===post.category)?.label||post.category}</td>
+            <td className="admin-nowrap">{edition==='ny'||edition==='nj'?EDITION_LABELS[edition]:'공통·미분류'}</td>
+            <td className="admin-nowrap admin-date">{new Date(post.created_at).toLocaleDateString('ko-KR',{timeZone:'America/New_York'})}</td>
+            <td><button type="button" disabled={!!saving} onClick={()=>togglePublished(post.id,post.published)} title="공개 상태 변경" className={`admin-status ${post.published===false?'draft':'live'}`}>{post.published===false?'비공개':'공개'}</button></td>
+            <td><div className="admin-list-actions"><button type="button" onClick={()=>{setEditingPost(post);setShowEditor(true)}}>수정</button><button type="button" className="text-red-500" disabled={!!saving} onClick={()=>deletePost(post.id)}>삭제</button></div></td>
+          </tr>
+        })}</tbody>
+      </table></div>
+      <div className="admin-pagination"><span>{count===null||loadError?'':count===0?'0개':`${(page*PAGE_SIZE+1).toLocaleString()}–${Math.min((page+1)*PAGE_SIZE,count).toLocaleString()} / ${count.toLocaleString()}개`}</span><div><button className="admin-secondary" disabled={loading||page===0} onClick={()=>setPage(p=>p-1)}>이전</button><button className="admin-secondary" disabled={loading||loadError||count===null||(page+1)*PAGE_SIZE>=count} onClick={()=>setPage(p=>p+1)}>다음</button></div></div>
+    </>}
+  </div>
 }
 
 function MagazineEditor({ supabase, editingPost, onPublish }: { supabase: any; editingPost?: any; onPublish: () => void }) {
   const [type, setType] = useState<'magazine' | 'notice'>(editingPost?.type || 'magazine')
   const [category, setCategory] = useState(editingPost?.category || MAGAZINE_CATEGORIES[0].key)
-  const [title, setTitle] = useState(editingPost?.title || '')
-  const [content, setContent] = useState(editingPost?.content || '')
+  const [title, setTitle] = useState<string>(editingPost?.title || '')
+  const [content, setContent] = useState<string>(editingPost?.content || '')
   const [thumbnail, setThumbnail] = useState(editingPost?.thumbnail || '')
-  const [tags, setTags] = useState(editingPost?.tags?.join(', ') || '')
+  const [tags, setTags] = useState<string>(editingPost?.tags?.join(', ') || '')
   const [uploading, setUploading] = useState(false)
   const [publishing, setPublishing] = useState(false)
   const [region, setRegion] = useState(editingPost?.region || 'ny')
@@ -257,7 +192,7 @@ function MagazineEditor({ supabase, editingPost, onPublish }: { supabase: any; e
     const { data: { user } } = await supabase.auth.getUser()
     if (!user) { alert('로그인 필요'); setPublishing(false); return }
 
-    const tagArray = tags.split(',').map(t => t.trim()).filter(Boolean)
+    const tagArray = tags.split(',').map((t:string) => t.trim()).filter(Boolean)
 
     const postData = {
       type,
@@ -414,7 +349,7 @@ function MagazineEditor({ supabase, editingPost, onPublish }: { supabase: any; e
       <div className="flex items-center gap-3 pt-4 border-t border-border">
         <button
           onClick={handlePublish}
-          disabled={publishing}
+          disabled={publishing||uploading}
           className="bg-black text-white px-6 py-2.5 rounded-full text-sm font-medium hover:bg-gray-800 disabled:opacity-50"
         >
           {publishing ? (editingPost ? '수정 중...' : '게시 중...') : (editingPost ? '수정하기' : '게시하기')}

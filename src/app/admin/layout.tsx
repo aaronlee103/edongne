@@ -6,167 +6,98 @@ import { useState, useEffect } from 'react'
 import { createClient } from '@/lib/supabase-client'
 import { AdminRegionProvider, useAdminRegion } from '@/context/AdminRegionContext'
 import { REGIONS } from '@/lib/regions'
+import AdminIcon, {type AdminIconName} from '@/components/admin/AdminIcon'
+import './admin.css'
 
-const NAV = [
-  { href: '/admin', label: '대시보드', icon: '📊' },
-  { href: '/admin/posts', label: '게시글', icon: '📝' },
-  { href: '/admin/users', label: '회원', icon: '👥' },
-  { href: '/admin/businesses', label: '업체', icon: '🏢' },
-  { href: '/admin/ads', label: '광고', icon: '📢' },
-  { href: '/admin/magazine', label: '매거진', icon: '📰' },
-  { href: '/admin/reports', label: '신고', icon: '🚨' },
-  { href: '/admin/inquiries', label: '문의', icon: '📩' },
+type NavItem = {href:string; label:string; icon:AdminIconName}
+const NAV: {label?:string; items:NavItem[]}[] = [
+  {items:[{href:'/admin',label:'대시보드',icon:'dashboard'}]},
+  {label:'콘텐츠',items:[{href:'/admin/magazine',label:'매거진',icon:'article'},{href:'/admin/posts',label:'게시글',icon:'posts'}]},
+  {label:'비즈니스',items:[{href:'/admin/businesses',label:'업체·전문가',icon:'business'},{href:'/admin/ads',label:'광고',icon:'ads'},{href:'/admin/inquiries',label:'문의',icon:'mail'}]},
+  {label:'커뮤니티 운영',items:[{href:'/admin/users',label:'회원',icon:'users'},{href:'/admin/reports',label:'신고',icon:'report'}]},
 ]
-
 const ALLOWED_ROLES = ['super', 'editor']
 
-export default function AdminLayout({ children }: { children: React.ReactNode }) {
-  const router = useRouter()
-  const supabase = createClient()
-  const [authorized, setAuthorized] = useState(false)
-  const [loading, setLoading] = useState(true)
-
-  useEffect(() => {
-    checkAuth()
-  }, [])
-
-  async function checkAuth() {
-    const { data: { user } } = await supabase.auth.getUser()
-
-    if (!user) {
-      router.push('/auth')
-      return
-    }
-
-    const { data: profile } = await supabase
-      .from('users')
-      .select('role')
-      .eq('id', user.id)
-      .single()
-
-    if (!profile || !ALLOWED_ROLES.includes(profile.role)) {
-      setLoading(false)
-      setAuthorized(false)
-      return
-    }
-
-    setAuthorized(true)
-    setLoading(false)
-  }
-
-  if (loading) {
-    return (
-      <div className="min-h-[calc(100vh-56px)] flex items-center justify-center">
-        <p className="text-muted text-sm">권한 확인 중...</p>
-      </div>
-    )
-  }
-
-  if (!authorized) {
-    return (
-      <div className="min-h-[calc(100vh-56px)] flex items-center justify-center">
-        <div className="text-center">
-          <p className="text-4xl mb-4">🔒</p>
-          <h1 className="text-xl font-bold mb-2">접근 권한이 없습니다</h1>
-          <p className="text-sm text-muted mb-6">관리자(super/editor) 계정으로 로그인해주세요.</p>
-          <Link href="/" className="text-sm bg-black text-white px-4 py-2 rounded-full hover:bg-gray-800">
-            홈으로 돌아가기
-          </Link>
-        </div>
-      </div>
-    )
-  }
-
-  return (
-    <AdminRegionProvider>
-      <AdminLayoutInner>{children}</AdminLayoutInner>
-    </AdminRegionProvider>
-  )
+function AccessScreen({loading, failed, onRetry}:{loading:boolean;failed:boolean;onRetry:()=>void}) {
+  return <div className="admin-access">
+    <img src="/logo.svg" alt="이동네" width="108" height="45"/>
+    <h1>{loading?'관리자 권한 확인 중':failed?'권한을 확인하지 못했습니다':'접근 권한이 없습니다'}</h1>
+    <p>{loading?'잠시만 기다려 주세요.':failed?'연결 상태를 확인하고 다시 시도해 주세요.':'관리자(super/editor) 계정으로 로그인해주세요.'}</p>
+    {!loading&&<div className="admin-access-actions">{failed?<button className="admin-primary" onClick={onRetry}>다시 시도</button>:<Link className="admin-primary" href="/auth?next=%2Fadmin">로그인</Link>}<Link className="admin-secondary" href="/">사이트로 돌아가기</Link></div>}
+  </div>
 }
 
-function AdminLayoutInner({ children }: { children: React.ReactNode }) {
-  const pathname = usePathname()
-  const { selectedRegion, setSelectedRegion, userRole, isRegionAllowed } = useAdminRegion()
+export default function AdminLayout({ children }: { children: React.ReactNode }) {
+  const router=useRouter()
+  const pathname=usePathname()
+  const [authorized,setAuthorized]=useState(false)
+  const [loading,setLoading]=useState(true)
+  const [failed,setFailed]=useState(false)
+  const [retry,setRetry]=useState(0)
 
-  const currentRegionName = REGIONS.find(r => r.code === selectedRegion)?.name_ko || selectedRegion
+  useEffect(()=>{
+    let active=true
+    async function checkAuth(){
+      setLoading(true);setFailed(false)
+      try{
+        const supabase=createClient()
+        const {data:{user},error}=await supabase.auth.getUser()
+        if(!active)return
+        if(!user){router.replace('/auth?next='+encodeURIComponent(pathname||'/admin'));return}
+        if(error)throw error
+        const {data:profile,error:profileError}=await supabase.from('users').select('role').eq('id',user.id).single()
+        if(!active)return
+        if(profileError)throw profileError
+        setAuthorized(!!profile&&ALLOWED_ROLES.includes(profile.role))
+      }catch{if(active){setFailed(true);setAuthorized(false)}}
+      finally{if(active)setLoading(false)}
+    }
+    checkAuth()
+    return ()=>{active=false}
+  },[retry,router])
+  if(loading||!authorized)return <AccessScreen loading={loading} failed={failed} onRetry={()=>setRetry(n=>n+1)}/>
+  return <AdminRegionProvider><AdminLayoutInner>{children}</AdminLayoutInner></AdminRegionProvider>
+}
 
-  return (
-    <div className="min-h-[calc(100vh-56px)] flex flex-col">
-      {/* 지역 탭 바 */}
-      <div className="bg-white border-b border-border px-4 py-0 overflow-x-auto shrink-0">
-        <div className="flex items-center gap-1 min-w-max">
-          <span className="text-xs text-muted mr-2 shrink-0 py-2">지역:</span>
-          {REGIONS.map((region) => {
-            const allowed = isRegionAllowed(region.code)
-            const isSelected = selectedRegion === region.code
-            return (
-              <button
-                key={region.code}
-                onClick={() => allowed && setSelectedRegion(region.code)}
-                disabled={!allowed}
-                className={`px-3 py-2 text-xs whitespace-nowrap border-b-2 transition-colors ${
-                  isSelected
-                    ? 'border-black text-black font-bold'
-                    : allowed
-                      ? 'border-transparent text-secondary hover:text-black hover:border-gray-300'
-                      : 'border-transparent text-gray-300 cursor-not-allowed'
-                }`}
-                title={!allowed ? '접근 권한이 없습니다' : region.name_ko}
-              >
-                {region.name_ko}
-              </button>
-            )
-          })}
-          {userRole === 'super' && (
-            <span className="text-[10px] text-muted ml-2 py-2 shrink-0">👑 슈퍼관리자</span>
-          )}
-        </div>
+function AdminLayoutInner({children}:{children:React.ReactNode}){
+  const pathname=usePathname()
+  const {selectedRegion,setSelectedRegion,userRole,isRegionAllowed,loading}=useAdminRegion()
+  const [menuOpen,setMenuOpen]=useState(false)
+  const [loggingOut,setLoggingOut]=useState(false)
+  const region=REGIONS.find(r=>r.code===selectedRegion)?.name_ko||selectedRegion
+  const current=NAV.flatMap(group=>group.items).find(item=>item.href===pathname)
+  const pageLabel=current?.label||(pathname==='/admin/content'?'콘텐츠 관리':'관리자')
+  useEffect(()=>setMenuOpen(false),[pathname])
+  async function logout(){
+    setLoggingOut(true)
+    const {error}=await createClient().auth.signOut()
+    if(error){setLoggingOut(false);alert('로그아웃하지 못했습니다. 다시 시도해 주세요.');return}
+    window.location.href='/'
+  }
+
+  return <div className="admin-shell">
+    <aside className={`admin-sidebar ${menuOpen?'is-open':''}`} id="admin-nav">
+      <Link href="/admin" className="admin-brand"><img src="/logo.svg" alt="이동네" width="108" height="45"/><span>관리자</span></Link>
+      <div className="admin-region">
+        <span className="admin-region-dot"/>
+        <div><strong>{region.replace('/','·')}</strong><small>{loading?'권한 확인 중':userRole==='super'?'슈퍼관리자':'에디터'}</small></div>
+        {REGIONS.length>1&&<select aria-label="관리 지역" value={selectedRegion} onChange={e=>setSelectedRegion(e.target.value)}>{REGIONS.map(r=><option key={r.code} value={r.code} disabled={!isRegionAllowed(r.code)}>{r.name_ko}</option>)}</select>}
       </div>
-
-      <div className="flex flex-1">
-        <aside className="w-52 border-r border-border bg-bg-light shrink-0 hidden md:block">
-          <div className="p-4 border-b border-border">
-            <h2 className="font-bold text-sm">관리자</h2>
-            <p className="text-xs text-muted mt-0.5">{currentRegionName}</p>
-          </div>
-          <nav className="p-2">
-            {NAV.map((item) => (
-              <Link
-                key={item.href}
-                href={item.href}
-                className={`flex items-center gap-2 px-3 py-2 text-sm rounded-lg mb-0.5 transition-colors ${
-                  pathname === item.href
-                    ? 'bg-black text-white'
-                    : 'text-secondary hover:bg-gray-100'
-                }`}
-              >
-                <span>{item.icon}</span>
-                {item.label}
-              </Link>
-            ))}
-          </nav>
-          <div className="p-4 mt-auto border-t border-border">
-            <Link href="/" className="text-xs text-muted hover:text-primary">← 사이트로 돌아가기</Link>
-          </div>
-        </aside>
-
-        <div className="md:hidden fixed bottom-0 left-0 right-0 bg-white border-t border-border z-50 flex">
-          {NAV.map((item) => (
-            <Link
-              key={item.href}
-              href={item.href}
-              className={`flex-1 py-2 text-center text-xs ${
-                pathname === item.href ? 'text-primary font-medium' : 'text-muted'
-              }`}
-            >
-              <span className="block text-lg">{item.icon}</span>
-              {item.label}
-            </Link>
-          ))}
-        </div>
-
-        <main className="flex-1 p-6 pb-20 md:pb-6 overflow-auto">{children}</main>
-      </div>
+      <nav aria-label="관리자 메뉴" className="admin-nav">
+        {NAV.map((group,index)=><div className="admin-nav-group" key={index}>
+          {group.label&&<h2>{group.label}</h2>}
+          {group.items.map(item=><Link key={item.href} href={item.href} aria-current={pathname===item.href?'page':undefined} className={pathname===item.href?'is-active':''}><AdminIcon name={item.icon}/><span>{item.label}</span>{pathname===item.href&&<span className="admin-active-mark"/>}</Link>)}
+        </div>)}
+      </nav>
+      <div className="admin-sidebar-footer"><Link href="/"><AdminIcon name="external" size={17}/> 사이트 보기</Link><button disabled={loggingOut} onClick={logout}><AdminIcon name="logout" size={17}/>{loggingOut?'로그아웃 중':'로그아웃'}</button></div>
+    </aside>
+    {menuOpen&&<button type="button" className="admin-menu-backdrop" aria-label="메뉴 닫기" onClick={()=>setMenuOpen(false)}/>}
+    <div className="admin-workspace">
+      <header className="admin-topbar">
+        <div className="admin-topbar-left"><button type="button" className="admin-menu-toggle" aria-label={menuOpen?'메뉴 닫기':'메뉴 열기'} aria-controls="admin-nav" aria-expanded={menuOpen} onClick={()=>setMenuOpen(v=>!v)}><AdminIcon name={menuOpen?'close':'menu'} size={24}/></button><span className="admin-topbar-breadcrumb">관리자 <span>/</span> <strong>{pageLabel}</strong></span></div>
+        <Link href="/" className="admin-topbar-site">사이트 보기 <AdminIcon name="external" size={15}/></Link>
+      </header>
+      <main className="admin-workspace-main">{loading?<div className="admin-panel admin-loading">관리 지역을 확인하고 있습니다.</div>:children}</main>
     </div>
-  )
+  </div>
 }

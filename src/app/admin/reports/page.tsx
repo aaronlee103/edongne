@@ -29,7 +29,7 @@ export default function AdminReportsPage() {
 
   return (
     <div>
-      <h1 className="text-2xl font-bold mb-6">신고 관리</h1>
+      <div className="admin-page-heading"><div><h1>신고 관리</h1><p>접수된 신고의 상태를 확인하고 처리하세요.</p></div></div>
 
       <div className="border border-border rounded-lg overflow-hidden">
         <table className="w-full text-sm">
