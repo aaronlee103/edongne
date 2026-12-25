@@ -6,6 +6,7 @@ import Image from 'next/image'
 import { createClient } from '@/lib/supabase-client'
 import { uploadImage } from '@/lib/upload'
 import { useRegion } from '@/context/RegionContext'
+import { type Edition, parseEdition, editionHref, EDITION_LABELS } from '@/lib/editions'
 
 const CATEGORIES = [
   { key: 'free', label: '자유' },
@@ -22,6 +23,7 @@ export default function WritePage() {
   const supabase = createClient()
   const fileInputRef = useRef<HTMLInputElement>(null)
   const { regionCode } = useRegion()
+  const [edition, setEdition] = useState<Edition>('all')
   const [category, setCategory] = useState('free')
   const [title, setTitle] = useState('')
   const [content, setContent] = useState('')
@@ -32,9 +34,13 @@ export default function WritePage() {
   const [uploadingImage, setUploadingImage] = useState(false)
 
   useEffect(() => {
+    const params = new URLSearchParams(window.location.search)
+    setEdition(parseEdition(params.get('edition')))
+    const cat = params.get('category')
+    if (CATEGORIES.some(c => c.key === cat)) setCategory(cat!)
     supabase.auth.getUser().then(({ data }) => {
       if (!data.user) {
-        router.push('/auth')
+        router.push('/auth?next='+encodeURIComponent(window.location.pathname+window.location.search))
       } else {
         setUser(data.user)
       }
@@ -69,7 +75,7 @@ export default function WritePage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!user) return router.push('/auth')
+    if (!user) return router.push('/auth?next='+encodeURIComponent(window.location.pathname+window.location.search))
 
     setLoading(true)
 
@@ -89,7 +95,7 @@ export default function WritePage() {
       user_id: user.id,
       type: 'community',
       category,
-      title,
+      title: edition === 'all' ? title : `[${EDITION_LABELS[edition]}] ${title.replace(/^\s*\[(?:뉴욕|뉴저지)\]\s*/, '')}`,
       content,
       region: regionCode,
     }
@@ -103,7 +109,7 @@ export default function WritePage() {
       return
     }
 
-    router.push('/board')
+    router.push(editionHref('/board', edition, {cat: category}))
   }
 
   return (
@@ -111,6 +117,13 @@ export default function WritePage() {
       <h1 className="text-2xl font-bold mb-6">글쓰기</h1>
 
       <form onSubmit={handleSubmit} className="space-y-4">
+        <div>
+          <label htmlFor="edition" className="block text-sm font-medium mb-1.5">지역</label>
+          <select id="edition" value={edition} onChange={e => setEdition(parseEdition(e.target.value))} className="w-full md:w-48 px-3 py-2 border border-border rounded-lg text-sm">
+            <option value="all">전체 / 공통</option><option value="ny">뉴욕</option><option value="nj">뉴저지</option>
+          </select>
+          <p className="text-xs text-muted mt-1">선택한 지역이 글 제목에 표시됩니다.</p>
+        </div>
         <div>
           <label className="block text-sm font-medium mb-1.5">카테고리</label>
           <select
@@ -131,7 +144,7 @@ export default function WritePage() {
             value={title}
             onChange={(e) => setTitle(e.target.value)}
             placeholder="제목을 입력하세요"
-            maxLength={200}
+            maxLength={edition === 'all' ? 200 : 192}
             className="w-full px-4 py-2.5 border border-border rounded-lg text-sm focus:outline-none focus:border-black"
             required
           />

@@ -22,13 +22,18 @@ export default function BuildersPage() {
   const [selectedArea, setSelectedArea] = useState('전체')
   const [searchQuery, setSearchQuery] = useState('')
   const { regionCode } = useRegion()
+  const [loadError, setLoadError] = useState(false)
+  useEffect(() => {
+    const edition = new URLSearchParams(window.location.search).get('edition')
+    if (edition === 'ny' || edition === 'nj') setSelectedSubRegion(edition.toUpperCase())
+  }, [])
 
   useEffect(() => {
     const fetchItems = async () => {
       setLoading(true)
       const supabase = createClient()
       const codes = getBusinessRegionCodes(regionCode)
-      const { data } = await supabase
+      const { data, error } = await supabase
         .from('businesses')
         .select('*, reviews(score)')
         .eq('type', 'builder')
@@ -38,6 +43,7 @@ export default function BuildersPage() {
         .order('sort_priority', { ascending: false })
         .order('created_at', { ascending: false })
       if (data) setItems(data)
+      setLoadError(!!error)
       setLoading(false)
     }
     fetchItems()
@@ -78,6 +84,7 @@ export default function BuildersPage() {
     return (reviews.reduce((sum: number, r: any) => sum + r.score, 0) / reviews.length).toFixed(1)
   }
 
+  if (loadError && !loading) return <p className="text-center py-20 text-gray-500">업체 정보를 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.</p>
   if (loading) return <div className="text-center py-20 text-gray-400">로딩 중...</div>
 
   return (

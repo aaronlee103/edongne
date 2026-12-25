@@ -36,7 +36,7 @@ export default function Footer() {
   return (
     <footer className="border-t border-border mt-16">
       {/* 뉴스레터 */}
-      <div className="bg-gray-50 border-b border-border">
+      <div id="newsletter" className="bg-gray-50 border-b border-border">
         <div className="max-w-6xl mx-auto px-4 py-8 text-center">
           <h3 className="font-bold text-lg mb-1">이동네 뉴스레터</h3>
           <p className="text-sm text-muted mb-4">매주 뉴욕·뉴저지 한인 부동산 & 생활정보를 보내드립니다</p>
@@ -116,7 +116,7 @@ export default function Footer() {
           </div>
         </div>
         <div className="mt-8 pt-6 border-t border-border text-xs text-muted">
-          © 2025 이동네 edongne.com · All rights reserved.
+          © {new Date().getFullYear()} 이동네 edongne.com · All rights reserved.
         </div>
       </div>
     </footer>

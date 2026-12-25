@@ -9,6 +9,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   // 정적 페이지
   const staticPages: MetadataRoute.Sitemap = [
     { url: SITE_URL, lastModified: new Date(), changeFrequency: 'daily', priority: 1.0 },
+    { url: `${SITE_URL}/?edition=ny`, lastModified: new Date(), changeFrequency: 'daily', priority: 0.95 },
+    { url: `${SITE_URL}/?edition=nj`, lastModified: new Date(), changeFrequency: 'daily', priority: 0.95 },
     { url: `${SITE_URL}/realestate`, lastModified: new Date(), changeFrequency: 'weekly', priority: 0.95 },
     { url: `${SITE_URL}/realestate/nj`, lastModified: new Date(), changeFrequency: 'weekly', priority: 0.95 },
     { url: `${SITE_URL}/realestate/ny`, lastModified: new Date(), changeFrequency: 'weekly', priority: 0.95 },
