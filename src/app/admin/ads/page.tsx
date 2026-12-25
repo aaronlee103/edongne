@@ -709,8 +709,8 @@ export default function AdminAdsPage() {
 
   return (
     <div>
-      <div className="flex items-center justify-between mb-6">
-        <h1 className="text-2xl font-bold">광고 관리</h1>
+      <div className="admin-page-heading">
+        <div><h1>광고 관리</h1><p>광고 배치 위치, 기간과 공개 상태를 관리하세요.</p></div>
         <div className="flex gap-2">
           <span className="text-sm text-muted self-center">{tabPlacements.length}개</span>
           <button

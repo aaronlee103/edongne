@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react'
 import Link from 'next/link'
 import { createClient } from '@/lib/supabase-client'
+import { CATEGORY_LABELS } from '@/lib/editions'
 
 export default function AdminContentPage() {
   const supabase = createClient()
@@ -26,8 +27,8 @@ export default function AdminContentPage() {
 
   return (
     <div>
-      <div className="flex items-center justify-between mb-6">
-        <h1 className="text-2xl font-bold">콘텐츠 관리</h1>
+      <div className="admin-page-heading">
+        <div><h1>콘텐츠 관리</h1><p>등록된 매거진과 공지를 확인하세요.</p></div>
         <Link href="/write" className="bg-black text-white px-3 py-1.5 rounded-full text-xs hover:bg-gray-800">
           + 새 콘텐츠
         </Link>
@@ -56,9 +57,9 @@ export default function AdminContentPage() {
         ) : posts.map((post) => (
           <div key={post.id} className="flex items-center justify-between p-4 border border-border rounded-lg hover:bg-gray-50">
             <div>
-              <span className="text-xs text-muted mr-2">{post.category}</span>
+              <span className="text-xs text-muted mr-2">{CATEGORY_LABELS[post.category]||post.category}</span>
               <Link href={`/post/${post.id}`} className="text-sm font-medium hover:underline">{post.title}</Link>
-              <p className="text-xs text-muted mt-1">{new Date(post.created_at).toLocaleDateString('ko-KR')} · 조회 {post.views || 0}</p>
+              <p className="text-xs text-muted mt-1">{new Date(post.created_at).toLocaleDateString('ko-KR')}</p>
             </div>
           </div>
         ))}

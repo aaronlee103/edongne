@@ -1,12 +1,9 @@
 import type { Metadata } from 'next'
-import { Suspense } from 'react'
 import { cookies, headers } from 'next/headers'
 import './globals.css'
-import Header from '@/components/layout/Header'
-import Footer from '@/components/layout/Footer'
+import SiteChrome from '@/components/layout/SiteChrome'
 import GoogleAnalytics from '@/components/GoogleAnalytics'
 import PageTracker from '@/components/PageTracker'
-import GeoRegionPrompt from '@/components/GeoRegionPrompt'
 import { RegionProvider } from '@/context/RegionContext'
 import { REGIONS, DEFAULT_REGION, getRegion } from '@/lib/regions'
 
@@ -178,18 +175,9 @@ export default async function RootLayout({
         <GoogleAnalytics />
         <PageTracker />
         <RegionProvider initialRegion={initialRegion}>
-          <Suspense fallback={null}>
-            <Header />
-          </Suspense>
-          <main className="flex-1">{children}</main>
-          <Footer />
-          {isApex && geoRegion && geoRegion !== initialRegion && (
-            <GeoRegionPrompt
-              currentRegion={initialRegion}
-              geoRegion={geoRegion}
-              regionSource={regionSource}
-            />
-          )}
+          <SiteChrome geoPrompt={isApex && geoRegion && geoRegion !== initialRegion ? {
+            currentRegion: initialRegion, geoRegion, regionSource,
+          } : undefined}>{children}</SiteChrome>
         </RegionProvider>
       </body>
     </html>

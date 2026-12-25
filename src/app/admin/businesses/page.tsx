@@ -220,8 +220,8 @@ export default function AdminBusinessesPage() {
 
   return (
     <div>
-      <div className="flex items-center justify-between mb-6">
-        <h1 className="text-2xl font-bold">업체 관리</h1>
+      <div className="admin-page-heading">
+        <div><h1>업체 관리</h1><p>등록된 리얼터와 지역 전문 업체를 관리하세요.</p></div>
         <div className="flex gap-2">
           <span className="text-sm text-muted self-center">{businesses.length}개</span>
           <button onClick={() => setShowAdd(!showAdd)} className="bg-black text-white px-3 py-1.5 rounded-full text-xs hover:bg-gray-800">

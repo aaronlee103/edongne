@@ -1,110 +1,75 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import {useState,useEffect} from 'react'
 import Link from 'next/link'
-import { createClient } from '@/lib/supabase-client'
-import { useAdminRegion } from '@/context/AdminRegionContext'
+import {createClient} from '@/lib/supabase-client'
+import {useAdminRegion} from '@/context/AdminRegionContext'
+import {CATEGORY_LABELS,classifyEdition,EDITION_LABELS} from '@/lib/editions'
+import {splitEditorialHeadline} from '@/lib/article-presentation'
+import AdminIcon from '@/components/admin/AdminIcon'
 
-const CATEGORIES: Record<string, string> = {
-  free: '자유', qna: '질문답변', info: '정보', buysell: '사고팔고',
-  jobs: '구인구직', housing: '렌트/룸메', topic: '토픽', editor: '에디터',
+const TYPES:Record<string,string>={all:'전체',community:'커뮤니티',notice:'공지',magazine:'매거진'}
+const PAGE_SIZE=25
+function regionFilterStr(selectedRegion:string){
+  return selectedRegion==='ny'?'region.eq.ny,region.eq.all,region.is.null':`region.eq.${selectedRegion},region.eq.all`
 }
 
-function regionFilterStr(selectedRegion: string) {
-  if (selectedRegion === 'ny') return `region.eq.${selectedRegion},region.eq.all,region.is.null`
-  return `region.eq.${selectedRegion},region.eq.all`
-}
-
-export default function AdminPostsPage() {
-  const supabase = createClient()
-  const { selectedRegion } = useAdminRegion()
-  const [posts, setPosts] = useState<any[]>([])
-  const [loading, setLoading] = useState(true)
-  const [filter, setFilter] = useState('all')
-
-  useEffect(() => { fetchPosts() }, [filter, selectedRegion])
-
-  async function fetchPosts() {
-    setLoading(true)
-    let query = supabase
-      .from('posts')
-      .select('*, comments(id)')
-      .or(regionFilterStr(selectedRegion))
-      .order('created_at', { ascending: false })
-      .limit(50)
-
-    if (filter !== 'all') query = query.eq('type', filter)
-
-    const { data } = await query
-    if (data) setPosts(data.map((p: any) => ({ ...p, comment_count: p.comments?.length || 0 })))
-    setLoading(false)
+export default function AdminPostsPage(){
+  const {selectedRegion}=useAdminRegion()
+  const [posts,setPosts]=useState<any[]>([])
+  const [loading,setLoading]=useState(true)
+  const [error,setError]=useState(false)
+  const [filter,setFilter]=useState('all')
+  const [searchInput,setSearchInput]=useState('')
+  const [search,setSearch]=useState('')
+  const [page,setPage]=useState(0)
+  const [count,setCount]=useState<number|null>(null)
+  const [revision,setRevision]=useState(0)
+  const [deleting,setDeleting]=useState<string|null>(null)
+  useEffect(()=>{
+    let active=true
+    setLoading(true);setError(false);setPosts([])
+    async function fetchPosts(){
+      try{
+        let query=createClient().from('posts').select('id,title,category,type,created_at,town,published,comments(id)',{count:'exact'}).or(regionFilterStr(selectedRegion))
+        if(filter!=='all')query=query.eq('type',filter)
+        if(search)query=query.ilike('title','%'+search+'%')
+        const {data,error,count}=await query.order('created_at',{ascending:false}).order('id',{ascending:false}).range(page*PAGE_SIZE,(page+1)*PAGE_SIZE-1)
+        if(!active)return
+        if(error){setError(true);return}
+        setPosts(data||[]);setCount(count)
+        if(count!==null&&page>0&&page*PAGE_SIZE>=count)setPage(Math.max(0,Math.ceil(count/PAGE_SIZE)-1))
+      }catch{if(active)setError(true)}
+      finally{if(active)setLoading(false)}
+    }
+    fetchPosts()
+    return ()=>{active=false}
+  },[filter,search,page,selectedRegion,revision])
+  async function deletePost(id:string){
+    if(deleting||!confirm('이 게시글을 삭제하시겠습니까?'))return
+    setDeleting(id)
+    try{
+      const {error}=await createClient().from('posts').delete().eq('id',id)
+      if(error){alert('삭제 실패: '+error.message);return}
+      setRevision(n=>n+1)
+    }catch{alert('삭제하지 못했습니다. 다시 시도해 주세요.')}
+    finally{setDeleting(null)}
   }
-
-  async function deletePost(id: string) {
-    if (!confirm('이 게시글을 삭제하시겠습니까?')) return
-    const { error } = await supabase.from('posts').delete().eq('id', id)
-    if (error) alert('삭제 실패: ' + error.message)
-    else fetchPosts()
-  }
-
-  return (
-    <div>
-      <div className="flex items-center justify-between mb-6">
-        <h1 className="text-2xl font-bold">게시글 관리</h1>
-        <span className="text-sm text-muted">{posts.length}개</span>
-      </div>
-
-      <div className="flex gap-2 mb-4">
-        {[['all', '전체'], ['community', '커뮤니티'], ['notice', '공지'], ['magazine', '매거진']].map(([k, l]) => (
-          <button
-            key={k}
-            onClick={() => setFilter(k)}
-            className={`px-3 py-1 text-xs rounded-full ${filter === k ? 'bg-black text-white' : 'bg-gray-100 text-secondary'}`}
-          >
-            {l}
-          </button>
-        ))}
-      </div>
-
-      <div className="border border-border rounded-lg overflow-hidden">
-        <table className="w-full text-sm">
-          <thead className="bg-bg-light border-b border-border">
-            <tr>
-              <th className="text-left px-4 py-2 font-medium text-muted">제목</th>
-              <th className="text-left px-4 py-2 font-medium text-muted w-20">유형</th>
-              <th className="text-left px-4 py-2 font-medium text-muted w-20">카테고리</th>
-              <th className="text-left px-4 py-2 font-medium text-muted w-16">조회</th>
-              <th className="text-left px-4 py-2 font-medium text-muted w-16">댓글</th>
-              <th className="text-left px-4 py-2 font-medium text-muted w-24">날짜</th>
-              <th className="text-left px-4 py-2 font-medium text-muted w-24">관리</th>
-            </tr>
-          </thead>
-          <tbody>
-            {loading ? (
-              <tr><td colSpan={7} className="px-4 py-8 text-center text-muted">불러오는 중...</td></tr>
-            ) : posts.length === 0 ? (
-              <tr><td colSpan={7} className="px-4 py-8 text-center text-muted">게시글이 없습니다</td></tr>
-            ) : posts.map((post) => (
-              <tr key={post.id} className="border-b border-border last:border-0 hover:bg-gray-50">
-                <td className="px-4 py-2.5 truncate max-w-[250px]">
-                  <Link href={`/post/${post.id}`} className="hover:underline">{post.title}</Link>
-                </td>
-                <td className="px-4 py-2.5 text-xs text-muted">{post.type}</td>
-                <td className="px-4 py-2.5 text-xs">{CATEGORIES[post.category] || post.category}</td>
-                <td className="px-4 py-2.5 text-muted">{post.views || 0}</td>
-                <td className="px-4 py-2.5 text-muted">{post.comment_count}</td>
-                <td className="px-4 py-2.5 text-xs text-muted">{new Date(post.created_at).toLocaleDateString('ko-KR')}</td>
-                <td className="px-4 py-2.5">
-                  <div className="flex items-center gap-2">
-                    <Link href={`/post/${post.id}/edit`} className="text-xs text-blue-500 hover:underline">수정</Link>
-                    <button onClick={() => deletePost(post.id)} className="text-xs text-red-500 hover:underline">삭제</button>
-                  </div>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+  return <div className="admin-posts-page">
+    <div className="admin-page-heading"><div><h1>게시글 관리</h1><p>커뮤니티부터 매거진까지 모든 게시글을 관리하세요.</p></div><Link className="admin-secondary" href="/admin/magazine">매거진 관리 <AdminIcon name="arrow" size={16}/></Link></div>
+    <div className="admin-list-toolbar">
+      <div className="admin-filter-tabs" aria-label="게시글 유형">{Object.entries(TYPES).map(([key,label])=><button key={key} aria-pressed={key===filter} onClick={()=>{setFilter(key);setPage(0)}}>{label}</button>)}</div>
+      <form className="admin-list-search" onSubmit={e=>{e.preventDefault();setPage(0);setSearch(searchInput.trim())}}><input aria-label="게시글 제목 검색" value={searchInput} onChange={e=>setSearchInput(e.target.value)} placeholder="게시글 제목 검색"/><button type="submit" className="admin-secondary" aria-label="검색"><AdminIcon name="search" size={17}/></button>{search&&<button type="button" className="admin-secondary" onClick={()=>{setSearchInput('');setSearch('');setPage(0)}}>초기화</button>}</form>
     </div>
-  )
+    <p className="admin-list-count mb-3">{loading?'불러오는 중':error?'조회 실패':count===null?'게시글 목록':`전체 ${count.toLocaleString()}개`}</p>
+    <div className="admin-list-table"><table><colgroup><col style={{width:'38%'}}/><col style={{width:'10%'}}/><col style={{width:'12%'}}/><col style={{width:'10%'}}/><col style={{width:'8%'}}/><col style={{width:'10%'}}/><col style={{width:'12%'}}/></colgroup>
+      <thead><tr><th>제목</th><th>유형</th><th>분류</th><th>지역</th><th>댓글</th><th>등록일</th><th>관리</th></tr></thead>
+      <tbody>{loading?<tr><td colSpan={7} className="admin-loading">불러오는 중입니다.</td></tr>:error?<tr><td colSpan={7} className="admin-loading">불러오지 못했습니다. <button className="admin-text-link" onClick={()=>setRevision(n=>n+1)}>다시 시도</button></td></tr>:!posts.length?<tr><td colSpan={7} className="admin-loading">조건에 맞는 게시글이 없습니다.</td></tr>:posts.map(post=>{
+        const edition=classifyEdition(post)
+        const {headline,deck}=post.type==='community'?{headline:post.title,deck:''}:splitEditorialHeadline(post.title)
+        return <tr key={post.id}><td><div className="admin-article-cell"><div><Link href={`/post/${post.id}`} title={post.title}>{headline}</Link>{deck&&<span className="admin-list-subtitle">{deck}</span>}{post.published===false&&<span className="admin-status draft mt-1">비공개</span>}</div></div></td><td className="admin-nowrap">{TYPES[post.type]||post.type}</td><td className="admin-nowrap">{CATEGORY_LABELS[post.category]||(post.category==='topic'?'토픽':post.category)}</td><td className="admin-nowrap">{edition==='ny'||edition==='nj'?EDITION_LABELS[edition]:'공통·미분류'}</td><td>{post.comments?.length||0}</td><td className="admin-date admin-nowrap">{new Date(post.created_at).toLocaleDateString('ko-KR',{timeZone:'America/New_York'})}</td><td><div className="admin-list-actions"><Link href={`/post/${post.id}/edit`}>수정</Link><button disabled={!!deleting} className="text-red-500" onClick={()=>deletePost(post.id)}>삭제</button></div></td></tr>
+      })}</tbody>
+    </table></div>
+    <div className="admin-pagination"><span>{count===null||error?'':count===0?'0개':`${(page*PAGE_SIZE+1).toLocaleString()}–${Math.min((page+1)*PAGE_SIZE,count).toLocaleString()} / ${count.toLocaleString()}개`}</span><div><button className="admin-secondary" disabled={loading||page===0} onClick={()=>setPage(p=>p-1)}>이전</button><button className="admin-secondary" disabled={loading||error||count===null||(page+1)*PAGE_SIZE>=count} onClick={()=>setPage(p=>p+1)}>다음</button></div></div>
+  </div>
 }
