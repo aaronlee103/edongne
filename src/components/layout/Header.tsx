@@ -5,6 +5,7 @@ import { useState, useEffect } from 'react'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import { createClient } from '@/lib/supabase-client'
 import { EDITIONS, parseEdition, editionHref } from '@/lib/editions'
+import { boardHref, communityCategory } from '@/lib/community'
 
 export default function Header() {
   const [menuOpen,setMenuOpen]=useState(false)
@@ -56,7 +57,7 @@ export default function Header() {
     <div className="mag-wrap mag-masthead">
       <Link href="/" className="mag-brand"><img src="/logo.svg" alt="이동네" width="139" height="58"/></Link>
       <nav className="mag-editions" aria-label="지역 매거진">
-        {EDITIONS.map(e=><Link key={e.value} href={editionHref('/',e.value)} className={edition===e.value?'selected':''} aria-current={edition===e.value?'page':undefined}>{e.label}<span>{e.english}</span></Link>)}
+        {EDITIONS.map(e=><Link key={e.value} href={path==='/board'?boardHref(e.value,communityCategory(params.get('cat')).key):editionHref('/',e.value)} className={edition===e.value?'selected':''} aria-current={edition===e.value?'page':undefined}>{e.label}<span>{e.english}</span></Link>)}
       </nav>
       <div className="mag-head-actions">
         <button type="button" className="mag-search-toggle" onClick={()=>setSearchOpen(v=>!v)} aria-expanded={searchOpen} aria-label="기사 검색"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5" strokeLinecap="round"/></svg><span>검색</span></button>
