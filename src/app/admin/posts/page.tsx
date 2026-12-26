@@ -5,10 +5,11 @@ import Link from 'next/link'
 import {createClient} from '@/lib/supabase-client'
 import {useAdminRegion} from '@/context/AdminRegionContext'
 import {CATEGORY_LABELS,classifyEdition,EDITION_LABELS} from '@/lib/editions'
+import {communityPostCategory,communityTitle} from '@/lib/community'
 import {splitEditorialHeadline} from '@/lib/article-presentation'
 import AdminIcon from '@/components/admin/AdminIcon'
 
-const TYPES:Record<string,string>={all:'전체',community:'커뮤니티',notice:'공지',magazine:'매거진'}
+const TYPES:Record<string,string>={all:'전체',community:'커뮤니티',promo:'업체홍보',notice:'공지',magazine:'매거진'}
 const PAGE_SIZE=25
 function regionFilterStr(selectedRegion:string){
   return selectedRegion==='ny'?'region.eq.ny,region.eq.all,region.is.null':`region.eq.${selectedRegion},region.eq.all`
@@ -32,7 +33,8 @@ export default function AdminPostsPage(){
     async function fetchPosts(){
       try{
         let query=createClient().from('posts').select('id,title,category,type,created_at,town,published,comments(id)',{count:'exact'}).or(regionFilterStr(selectedRegion))
-        if(filter!=='all')query=query.eq('type',filter)
+        if(filter==='promo')query=query.eq('type','community').or('title.like.[업체홍보]%,title.like.[뉴욕] [업체홍보]%,title.like.[뉴저지] [업체홍보]%')
+        else if(filter!=='all')query=query.eq('type',filter)
         if(search)query=query.ilike('title','%'+search+'%')
         const {data,error,count}=await query.order('created_at',{ascending:false}).order('id',{ascending:false}).range(page*PAGE_SIZE,(page+1)*PAGE_SIZE-1)
         if(!active)return
@@ -66,8 +68,9 @@ export default function AdminPostsPage(){
       <thead><tr><th>제목</th><th>유형</th><th>분류</th><th>지역</th><th>댓글</th><th>등록일</th><th>관리</th></tr></thead>
       <tbody>{loading?<tr><td colSpan={7} className="admin-loading">불러오는 중입니다.</td></tr>:error?<tr><td colSpan={7} className="admin-loading">불러오지 못했습니다. <button className="admin-text-link" onClick={()=>setRevision(n=>n+1)}>다시 시도</button></td></tr>:!posts.length?<tr><td colSpan={7} className="admin-loading">조건에 맞는 게시글이 없습니다.</td></tr>:posts.map(post=>{
         const edition=classifyEdition(post)
-        const {headline,deck}=post.type==='community'?{headline:post.title,deck:''}:splitEditorialHeadline(post.title)
-        return <tr key={post.id}><td><div className="admin-article-cell"><div><Link href={`/post/${post.id}`} title={post.title}>{headline}</Link>{deck&&<span className="admin-list-subtitle">{deck}</span>}{post.published===false&&<span className="admin-status draft mt-1">비공개</span>}</div></div></td><td className="admin-nowrap">{TYPES[post.type]||post.type}</td><td className="admin-nowrap">{CATEGORY_LABELS[post.category]||(post.category==='topic'?'토픽':post.category)}</td><td className="admin-nowrap">{edition==='ny'||edition==='nj'?EDITION_LABELS[edition]:'공통·미분류'}</td><td>{post.comments?.length||0}</td><td className="admin-date admin-nowrap">{new Date(post.created_at).toLocaleDateString('ko-KR',{timeZone:'America/New_York'})}</td><td><div className="admin-list-actions"><Link href={`/post/${post.id}/edit`}>수정</Link><button disabled={!!deleting} className="text-red-500" onClick={()=>deletePost(post.id)}>삭제</button></div></td></tr>
+        const displayCategory=post.type==='community'?communityPostCategory(post):post.category
+        const {headline,deck}=post.type==='community'?{headline:communityTitle(post.title),deck:''}:splitEditorialHeadline(post.title)
+        return <tr key={post.id}><td><div className="admin-article-cell"><div><Link href={`/post/${post.id}`} title={post.title}>{headline}</Link>{deck&&<span className="admin-list-subtitle">{deck}</span>}{post.published===false&&<span className="admin-status draft mt-1">비공개</span>}</div></div></td><td className="admin-nowrap">{TYPES[post.type]||post.type}</td><td className="admin-nowrap">{displayCategory==='promo'?'업체홍보':CATEGORY_LABELS[displayCategory]||(displayCategory==='topic'?'토픽':displayCategory)}</td><td className="admin-nowrap">{edition==='ny'||edition==='nj'?EDITION_LABELS[edition]:'공통·미분류'}</td><td>{post.comments?.length||0}</td><td className="admin-date admin-nowrap">{new Date(post.created_at).toLocaleDateString('ko-KR',{timeZone:'America/New_York'})}</td><td><div className="admin-list-actions"><Link href={`/post/${post.id}/edit`}>수정</Link><button disabled={!!deleting} className="text-red-500" onClick={()=>deletePost(post.id)}>삭제</button></div></td></tr>
       })}</tbody>
     </table></div>
     <div className="admin-pagination"><span>{count===null||error?'':count===0?'0개':`${(page*PAGE_SIZE+1).toLocaleString()}–${Math.min((page+1)*PAGE_SIZE,count).toLocaleString()} / ${count.toLocaleString()}개`}</span><div><button className="admin-secondary" disabled={loading||page===0} onClick={()=>setPage(p=>p-1)}>이전</button><button className="admin-secondary" disabled={loading||error||count===null||(page+1)*PAGE_SIZE>=count} onClick={()=>setPage(p=>p+1)}>다음</button></div></div>

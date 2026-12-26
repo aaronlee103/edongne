@@ -111,6 +111,7 @@ export default function Footer() {
               <li><Link href="/pricing" className="hover:text-primary">광고 요금</Link></li>
               <li><Link href="/contact" className="hover:text-primary">문의하기</Link></li>
               <li><Link href="/about" className="hover:text-primary">이동네 소개</Link></li>
+              <li><Link href="/community-guidelines" className="hover:text-primary">커뮤니티 운영정책</Link></li>
               <li><Link href="/privacy" className="hover:text-primary">개인정보처리방침</Link></li>
             </ul>
           </div>

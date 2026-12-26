@@ -6,7 +6,7 @@ import { useSearchParams } from 'next/navigation'
 import { parseEdition, editionHref, EDITION_LABELS, CATEGORY_LABELS, classifyEdition, questionMatches, type Edition } from '@/lib/editions'
 import { createClient } from '@/lib/supabase-client'
 import { useRegion } from '@/context/RegionContext'
-import { COMMUNITY_CATEGORIES, communityCategory, communityTitle, boardHref, relativeDate, filterCommunity, type CommunitySummary } from '@/lib/community'
+import { COMMUNITY_CATEGORIES, communityCategory, communityTitle, communityPostCategory, communityStoredCategory, boardHref, relativeDate, filterCommunity, type CommunitySummary } from '@/lib/community'
 
 const PAGE_SIZE = 12
 const FETCH_LIMIT = 80
@@ -25,23 +25,24 @@ function regionName(p: CommunitySummary) {
   return region === 'ny' ? '뉴욕' : region === 'nj' ? '뉴저지' : region === 'shared' ? '공통' : '지역 미분류'
 }
 function ThreadCard({ post }: {post: CommunitySummary}) {
+  const category = communityPostCategory(post)
   return <article className="community-thread">
     <div className="community-thread-main">
       <div className="community-thread-labels">
         <span className={`community-region-label ${classifyEdition(post)}`}>{regionName(post)}</span>
-        <span className="community-category-label">{communityCategory(post.category).key === 'all' ? CATEGORY_LABELS[post.category] || post.category : communityCategory(post.category).label}</span>
+        <span className={category==='promo'?'community-category-label promo-label':'community-category-label'}>{communityCategory(category).key === 'all' ? CATEGORY_LABELS[category] || category : communityCategory(category).label}</span>
       </div>
-      <Link href={`/post/${post.id}`} className="community-thread-link">
+      <Link prefetch={false} href={`/post/${post.id}`} className="community-thread-link">
         <h3>{communityTitle(post.title)}</h3>
         {post.content && <p>{post.content.replace(/\s+/g,' ').slice(0, 190)}{post.content.length > 190 ? '…' : ''}</p>}
       </Link>
       <div className="community-thread-meta">
         <span>{post.author || '이동네 회원'}</span><span className="community-meta-dot">·</span><time dateTime={post.created_at}>{relativeDate(post.created_at)}</time>
-        <Link href={`/post/${post.id}#article-comments`} className="community-replies" aria-label={`댓글 ${post.replies}개`}><Bubble/><span>{post.replies}</span></Link>
+        <Link prefetch={false} href={`/post/${post.id}#article-comments`} className="community-replies" aria-label={`댓글 ${post.replies}개`}><Bubble/><span>{post.replies}</span></Link>
         <span className="community-likes" aria-label={`좋아요 ${post.likes}개`}><Heart/><span>{post.likes}</span></span>
       </div>
     </div>
-    {post.image_url && <Link href={`/post/${post.id}`} className="community-thread-image" aria-label="첨부 이미지 보기"><img src={post.image_url} alt="" loading="lazy" /></Link>}
+    {post.image_url && <Link prefetch={false} href={`/post/${post.id}`} className="community-thread-image" aria-label="첨부 이미지 보기"><img src={post.image_url} alt="" loading="lazy" /></Link>}
   </article>
 }
 function BoardSkeleton() {
@@ -68,6 +69,8 @@ function SideRail({ edition, posts, loading, error, category }: {edition:Edition
       <h2>함께 만드는 동네 이야기</h2>
       <p>집을 구하며 알게 된 정보, 이사 경험, 동네 생활에 관한 질문을 나눠보세요.</p>
       <Link href={questionLink} className="community-outline">질문하기</Link>
+      <Link href="/community-guidelines" className="community-text-link block mt-4">커뮤니티 운영 안내 →</Link>
+      <Link href={boardHref(edition,'promo')} className="community-text-link block mt-2">업체홍보 게시판 →</Link>
     </section>
   </aside>
 }
@@ -99,7 +102,10 @@ function BoardContent() {
         const supabase=createClient()
         const regionFilter=regionCode==='ny'?'region.eq.ny,region.eq.all,region.is.null':`region.eq.${regionCode},region.eq.all`
         let query = supabase.from('posts').select('id,title,content,town,image_url,created_at,category,users(nickname),votes(value),comments(id)').eq('type','community').or('published.is.null,published.eq.true').or(regionFilter).order('created_at',{ascending:false}).limit(FETCH_LIMIT)
-        if(activeCategory!=='all') query=query.eq('category',activeCategory)
+        // Promotion-specific results use existing DB values. No schema changes.
+        if(activeCategory==='promo') query=query.or('title.like.[업체홍보]%,title.like.[뉴욕] [업체홍보]%,title.like.[뉴저지] [업체홍보]%')
+        else if(activeCategory!=='all') query=query.eq('category',communityStoredCategory(activeCategory))
+        if(activeCategory!=='promo') query=query.not('title','like','[업체홍보]%').not('title','like','[뉴욕] [업체홍보]%').not('title','like','[뉴저지] [업체홍보]%')
         const {data,error}=await query
         if(!active) return
         if(error){setLoadError(true);return}
@@ -118,7 +124,7 @@ function BoardContent() {
   },[activeCategory,regionCode,retry])
 
   useEffect(()=>{setLimit(PAGE_SIZE);setSearch('');setSort('latest')},[edition,activeCategory])
-  const localPosts = useMemo(()=>posts.filter(p=>questionMatches(p,edition)),[posts,edition])
+  const localPosts = useMemo(()=>posts.filter(p=>questionMatches(p,edition) && (activeCategory === 'promo' ? communityPostCategory(p) === 'promo' : communityPostCategory(p) !== 'promo')),[posts,edition,activeCategory])
   const visible = useMemo(()=>filterCommunity(localPosts,search,sort),[localPosts,search,sort])
   const writeLink=editionHref('/write',edition,{category:activeCategory==='all'?undefined:activeCategory})
   const questionLink=editionHref('/write',edition,{category:'qna'})
@@ -138,6 +144,7 @@ function BoardContent() {
         <nav className="community-tabs" aria-label="커뮤니티 게시판">
           {COMMUNITY_CATEGORIES.map(c=><Link href={boardHref(edition,c.key)} key={c.key} className={c.key===activeCategory?'selected':''} aria-current={c.key===activeCategory?'page':undefined}>{c.label}</Link>)}
         </nav>
+        {activeCategory === 'promo' && <div className="community-policy-note"><strong>업체홍보 게시판</strong><p>회원이 작성한 업체 소개입니다. 이동네의 인증이나 추천을 의미하지 않습니다. <Link href="/community-guidelines">홍보 기준</Link> · <Link href="/pricing">유료 광고 문의</Link></p></div>}
         <div className="community-toolbar">
           <div className="community-feed-title"><h2>{activeCategory==='all'?'최근 이야기':communityCategory(activeCategory).label}</h2>{!loading&&!loadError&&<span>{visible.length}개{posts.length===FETCH_LIMIT?' (최근 글 기준)':''}</span>}</div>
           <div className="community-filter-controls">

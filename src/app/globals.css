@@ -252,3 +252,18 @@ body {
   .community-composer .community-primary{flex:1}.community-thread-image{width:67px}.community-thread-meta .community-replies{margin-left:0}.community-filter-controls{flex-wrap:wrap}.community-feed-search{min-width:130px}
   .article-share-copy{padding:0 5px}.article-comment-form .article-comment-signin{flex-wrap:wrap}
 }
+
+/* Community transparency and safety */
+.community-policy-note{background:#f7f6f1;border-left:3px solid #d9411e;padding:14px 16px;margin:16px 0;font-size:14px;line-height:1.65;color:#35352e}
+.community-policy-note strong{display:block;font-weight:750;margin-bottom:4px;color:var(--ed-ink)}
+.community-policy-note a{color:#b9361c;text-decoration:underline;text-underline-offset:3px}
+.community-policy-note .community-policy-check{display:flex;align-items:center;gap:9px;margin:12px 0 0;font-size:13px;cursor:pointer}
+.community-policy-check input{accent-color:#d9411e;width:16px;height:16px;flex:none}
+.community-report-link{font-size:13px;color:var(--ed-muted);cursor:pointer}
+.community-report-link:hover{text-decoration:underline}
+.community-report-link:disabled{opacity:.55}
+.community-report-form{display:flex;flex-direction:column;gap:10px}
+.community-report-form select,.community-report-form textarea{display:block;margin-top:5px}
+.promo-label{color:#a1401f!important;font-weight:750}
+.community-policy-prose{padding:8px 0 28px;max-width:760px}
+.community-policy-prose h2{font-size:23px;margin-top:30px}

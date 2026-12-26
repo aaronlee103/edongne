@@ -7,11 +7,16 @@ import { useParams, useRouter } from 'next/navigation'
 import { createClient } from '@/lib/supabase-client'
 import { classifyEdition, editionHref, EDITION_LABELS, CATEGORY_LABELS, compactHeadline, articleMatches, type Edition } from '@/lib/editions'
 import { splitEditorialHeadline, renderEditorialBody, stripLeadingThumbnailImage } from '@/lib/article-presentation'
-import { boardHref, communityTitle, communityCategory, relativeDate } from '@/lib/community'
+import { boardHref, communityTitle, communityCategory, communityPostCategory, relativeDate } from '@/lib/community'
 
 const AVATAR_EMOJI:Record<string,string>={bear:'🐻',rabbit:'🐰',fox:'🦊',cat:'🐱',dog:'🐶',owl:'🦉',panda:'🐼',deer:'🦌'}
 type RelatedPost={id:string;title:string;thumbnail?:string|null;created_at:string;category:string;town?:string|null}
 
+function OptimizedHero({src,alt}:{src:string;alt:string}){
+  let supported=false
+  try { const u=new URL(src,'https://www.edongne.com'); supported=(src.startsWith('/')&&!src.startsWith('//'))||(u.protocol==='https:'&&(u.hostname.endsWith('.supabase.co')||u.hostname==='images.unsplash.com')) } catch {}
+  return <figure className="article-hero">{supported?<Image src={src} alt={alt} width={1200} height={675} sizes="(max-width: 700px) 100vw, (max-width: 1100px) 75vw, 850px" priority className="object-contain"/>:<img src={src} alt={alt} fetchPriority="high" decoding="async"/>}</figure>
+}
 function Heart({filled=false}:{filled?:boolean}){
   return <svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill={filled?'currentColor':'none'} stroke="currentColor" strokeWidth="1.65" strokeLinecap="round"><path d="M20.5 8.5c0 3.5-4.4 7.5-8.5 11-4.1-3.5-8.5-7.5-8.5-11a4.6 4.6 0 0 1 8.5-2.4 4.6 4.6 0 0 1 8.5 2.4Z"/></svg>
 }
@@ -41,7 +46,7 @@ function ShareTools({id,title}:{id:string;title:string}){
 function RelatedArticles({posts,edition,loading}: {posts:RelatedPost[];edition:Edition;loading:boolean}) {
   return <section className="article-rail-section">
     <div className="article-rail-title"><h2>{edition==='all'?'관련 기사':`${EDITION_LABELS[edition]} 관련 기사`}</h2><Link href={editionHref('/',edition)}>더 보기 →</Link></div>
-    {loading?<div className="article-related-loading">관련 기사를 불러오는 중입니다.</div>:posts.length>0?posts.map(p=><Link key={p.id} href={`/post/${p.id}`} title={p.title} className="article-related-item">
+    {loading?<div className="article-related-loading">관련 기사를 불러오는 중입니다.</div>:posts.length>0?posts.map(p=><Link prefetch={false} key={p.id} href={`/post/${p.id}`} title={p.title} className="article-related-item">
       {p.thumbnail&&<div className="article-related-image"><Image src={p.thumbnail} alt="" fill sizes="108px" className="object-cover"/></div>}
       <div><span>{CATEGORY_LABELS[p.category]||p.category}</span><h3>{compactHeadline(p.title,66)}</h3><small>{relativeDate(p.created_at)}</small></div>
     </Link>):<p className="article-related-loading">관련 기사가 준비되면 이곳에 표시됩니다.</p>}
@@ -84,6 +89,12 @@ export default function PostContent({ initialPost }: { initialPost?: any }) {
   const [likeLoading,setLikeLoading]=useState(false)
   const [relatedPosts,setRelatedPosts]=useState<RelatedPost[]>([])
   const [relatedLoading,setRelatedLoading]=useState(true)
+  const [reportOpen,setReportOpen]=useState(false)
+  const [reportReason,setReportReason]=useState('광고·도배')
+  const [reportNote,setReportNote]=useState('')
+  const [reportSending,setReportSending]=useState(false)
+  const [reportMessage,setReportMessage]=useState('')
+  const [reported,setReported]=useState(false)
   const isMagazine=post?.type==='magazine'||post?.type==='notice'
   const classified=classifyEdition(post||{})
   const edition:Edition=classified==='ny'||classified==='nj'?classified:'all'
@@ -155,12 +166,28 @@ export default function PostContent({ initialPost }: { initialPost?: any }) {
       setLikeCount(prev=>prev===null?null:Math.max(0,prev+(liked?-1:1)))
     }catch{alert('좋아요를 반영하지 못했습니다. 다시 시도해 주세요.')}finally{setLikeLoading(false)}
   }
+  async function handleReport(e:React.FormEvent){
+    e.preventDefault()
+    if(!user){router.push(authPath);return}
+    if(reportSending||reported)return
+    setReportSending(true);setReportMessage('')
+    try {
+      const {error}=await supabase.from('reports').insert({
+        reporter_id:user.id,target_type:'post',target_id:postId,
+        reason:reportReason+(reportNote.trim()?': '+reportNote.trim():''),
+      })
+      if(error){setReportMessage('신고를 접수하지 못했습니다. 잠시 후 다시 시도하거나 문의하기를 이용해 주세요.');return}
+      setReported(true);setReportMessage('신고가 접수되었습니다. 운영자가 확인합니다.')
+      setReportOpen(false)
+    } catch {setReportMessage('신고를 접수하지 못했습니다. 잠시 후 다시 시도해 주세요.')}
+    finally {setReportSending(false)}
+  }
   const canEdit=user&&post&&(user.id===post.user_id||role==='super'||role==='editor')
   async function handleDelete(){
     if(!confirm('이 게시글을 삭제하시겠습니까?'))return
     const {error}=await supabase.from('posts').delete().eq('id',postId)
     if(error)alert('삭제 실패: '+error.message)
-    else router.push(isMagazine?editionHref('/',edition):boardHref(edition,post.category))
+    else router.push(isMagazine?editionHref('/',edition):boardHref(edition,communityPostCategory(post)))
   }
   async function fetchComments(){
     const {data,error}=await supabase.from('comments').select('*, users(nickname, avatar_animal)').eq('post_id',postId).order('created_at',{ascending:true})
@@ -184,12 +211,14 @@ export default function PostContent({ initialPost }: { initialPost?: any }) {
   if(!post)return <div className="mag-wrap article-page"><p>게시글을 찾을 수 없습니다.</p></div>
   const author=post.users?.nickname||(isMagazine?'이동네':'이동네 회원')
   const authorAvatar=AVATAR_EMOJI[post.users?.avatar_animal]||'🐻'
-  const categoryLabel=isMagazine?(CATEGORY_LABELS[post.category]||post.category):(communityCategory(post.category).key==='all'?(CATEGORY_LABELS[post.category]||post.category):communityCategory(post.category).label)
+  const displayCategory=isMagazine?post.category:communityPostCategory(post)
+  const isPromotion=!isMagazine&&displayCategory==='promo'
+  const categoryLabel=isMagazine?(CATEGORY_LABELS[post.category]||post.category):(communityCategory(displayCategory).key==='all'?(CATEGORY_LABELS[displayCategory]||displayCategory):communityCategory(displayCategory).label)
   const primary=isMagazine?splitEditorialHeadline(post.title):{headline:communityTitle(post.title),deck:''}
   const date=new Intl.DateTimeFormat('ko-KR',{year:'numeric',month:'long',day:'numeric',timeZone:'America/New_York'}).format(new Date(post.created_at))
   const expert=post.category==='finance'?{href:'/mortgage',label:'주택융자 전문가'}:post.category==='legal'?{href:'/lawyers',label:'부동산 변호사'}:['construction','living'].includes(post.category)?{href:'/builders',label:'건축·인테리어 전문가'}:{href:'/realtors',label:'부동산 전문가'}
   const commentLabel=!isMagazine&&post.category==='qna'?'답변':'댓글'
-  const backLink=isMagazine?editionHref('/',edition,{category:post.category}):boardHref(edition,post.category)
+  const backLink=isMagazine?editionHref('/',edition,{category:post.category}):boardHref(edition,displayCategory)
 
   return <div className={`mag-wrap article-page ${isMagazine?'article-magazine':'article-community'}`}>
     <nav className="article-breadcrumb" aria-label="현재 페이지">
@@ -199,7 +228,7 @@ export default function PostContent({ initialPost }: { initialPost?: any }) {
       <div className="article-main">
         <article>
           <header className="article-heading">
-            <div className="article-kicker"><span className={classified==='ny'?'ny':classified==='nj'?'nj':''}>{!isMagazine&&classified==='unknown'?'지역 미분류':EDITION_LABELS[edition]}</span><span>·</span><Link href={backLink}>{categoryLabel}</Link></div>
+            <div className="article-kicker"><span className={classified==='ny'?'ny':classified==='nj'?'nj':''}>{!isMagazine&&classified==='unknown'?'지역 미분류':EDITION_LABELS[edition]}</span><span>·</span><Link className={isPromotion?'promo-label':undefined} href={backLink}>{categoryLabel}</Link></div>
             <h1>{primary.headline}</h1>
             {primary.deck&&<p className="article-deck">{primary.deck}</p>}
             <div className="article-byline">
@@ -209,12 +238,19 @@ export default function PostContent({ initialPost }: { initialPost?: any }) {
               </div>
               <div className="article-meta-actions">
                 <a href="#article-comments" className="article-comment-jump"><Bubble/><span>{commentLabel}{(commentsLoading||commentsError)?'':` ${comments.length}`}</span></a>
+                {!isMagazine&&<button type="button" className="community-report-link" disabled={reported||!authReady} onClick={()=>{if(!user){router.push(authPath);return}setReportOpen(v=>!v);setReportMessage('')}}>{reported?'신고 접수됨':'신고'}</button>}
                 {canEdit&&<><Link href={`/post/${postId}/edit`}>수정</Link><button type="button" onClick={handleDelete} className="article-delete">삭제</button></>}
               </div>
             </div>
           </header>
+          {reportOpen&&<form onSubmit={handleReport} className="community-policy-note community-report-form"><strong>게시글 신고</strong>
+            <label>신고 사유<select className="community-input" value={reportReason} onChange={e=>setReportReason(e.target.value)}>{['광고·도배','사기·사칭 의심','허위 정보','개인정보 노출','혐오·괴롭힘','기타'].map(reason=><option key={reason}>{reason}</option>)}</select></label>
+            <label>추가 설명 (선택)<textarea className="community-input" rows={2} value={reportNote} maxLength={300} onChange={e=>setReportNote(e.target.value)} placeholder="민감한 개인정보는 입력하지 마세요."/></label>
+            <div><button type="submit" disabled={reportSending} className="community-primary">{reportSending?'접수 중...':'신고 접수'}</button> <button type="button" className="community-outline" onClick={()=>setReportOpen(false)}>취소</button></div></form>}
+          {reportMessage&&<p role="status" className="community-policy-note">{reportMessage}</p>}
+          {isPromotion&&<div className="community-policy-note"><strong>업체홍보</strong><p>회원이 작성한 광고성 글입니다. 이동네가 업체를 인증하거나 추천한 것이 아닙니다. <Link href="/community-guidelines">운영정책</Link></p></div>}
           <div className="article-share-row"><ShareTools id={postId} title={post.title}/></div>
-          {isMagazine&&post.thumbnail&&<figure className="article-hero"><img src={post.thumbnail} alt={primary.headline} fetchPriority="high"/></figure>}
+          {isMagazine&&post.thumbnail&&<OptimizedHero src={post.thumbnail} alt={primary.headline}/>}
           {isMagazine&&parsed.sections.length>1&&<details className="article-mobile-toc"><summary>기사 목차</summary><div>{parsed.sections.filter(s=>s.level<=3).map(s=><a key={s.id} href={`#${s.id}`}>{s.title}</a>)}</div></details>}
           {isMagazine?<div className="article-prose" dangerouslySetInnerHTML={{__html:parsed.html}}/>:<div className="article-prose community-post-body"><p>{post.content}</p>{post.image_url&&<figure><img src={post.image_url} alt="게시글 첨부 이미지" loading="lazy"/></figure>}</div>}
           {author==='이동네'&&isMagazine&&<p className="article-rights">© 이동네 edongne.com — 무단 전재 및 재배포 금지</p>}
@@ -237,10 +273,10 @@ export default function PostContent({ initialPost }: { initialPost?: any }) {
           </div>)}
         </section>
 
-        <div className="article-bottom-navigation"><Link href={backLink} className="community-outline">← {isMagazine?'기사 더 보기':'게시판으로'}</Link>{!isMagazine&&<Link href={editionHref('/write',edition,{category:communityCategory(post.category).key==='all'?undefined:post.category})} className="community-primary">글쓰기</Link>}</div>
+        <div className="article-bottom-navigation"><Link href={backLink} className="community-outline">← {isMagazine?'기사 더 보기':'게시판으로'}</Link>{!isMagazine&&<Link href={editionHref('/write',edition,{category:communityCategory(displayCategory).key==='all'?undefined:displayCategory})} className="community-primary">글쓰기</Link>}</div>
       </div>
       <aside className="article-rail">
-        {isMagazine?<><TableOfContents sections={parsed.sections}/><RelatedArticles posts={relatedPosts} edition={edition} loading={relatedLoading}/><div className="article-desktop-expert"><ExpertCard edition={edition} expert={expert}/></div><div className="article-advertise"><Link href="/pricing">이동네 광고 상품 안내 →</Link></div></>:<><section className="article-rail-section"><h2>동네 커뮤니티</h2><p>집과 동네 생활에 관한 질문과 경험을 이웃들과 나누세요.</p><div className="article-board-links"><Link href={boardHref(edition,'qna')}>질문답변 →</Link><Link href={boardHref(edition,'info')}>동네정보 →</Link><Link href={boardHref(edition,'free')}>자유이야기 →</Link></div><Link href={editionHref('/write',edition,{category:'qna'})} className="community-primary">질문하기</Link></section><ExpertCard edition={edition} expert={expert}/></>}
+        {isMagazine?<><TableOfContents sections={parsed.sections}/><RelatedArticles posts={relatedPosts} edition={edition} loading={relatedLoading}/><div className="article-desktop-expert"><ExpertCard edition={edition} expert={expert}/></div><div className="article-advertise"><Link href="/pricing">이동네 광고 상품 안내 →</Link></div></>:<><section className="article-rail-section"><h2>동네 커뮤니티</h2><p>집과 동네 생활에 관한 질문과 경험을 이웃들과 나누세요.</p><div className="article-board-links"><Link href={boardHref(edition,'qna')}>질문답변 →</Link><Link href={boardHref(edition,'info')}>동네정보 →</Link><Link href={boardHref(edition,'free')}>자유이야기 →</Link><Link href={boardHref(edition,'promo')}>업체홍보 →</Link><Link href="/community-guidelines">운영정책 →</Link></div><Link href={editionHref('/write',edition,{category:'qna'})} className="community-primary">질문하기</Link></section><ExpertCard edition={edition} expert={expert}/></>}
       </aside>
     </div>
   </div>

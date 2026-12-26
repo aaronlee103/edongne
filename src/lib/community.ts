@@ -7,6 +7,7 @@ export const COMMUNITY_CATEGORIES = [
   { key: 'free', label: '자유이야기', description: '일상과 경험 나누기' },
   { key: 'housing', label: '렌트·룸메이트', description: '집과 룸메이트 찾기' },
   { key: 'buysell', label: '사고팔고', description: '이웃끼리 중고 물품 거래' },
+  { key: 'promo', label: '업체홍보', description: '업체와 유료 서비스를 소개하는 공간' },
 ]
 export const COMMUNITY_WRITE_CATEGORIES = COMMUNITY_CATEGORIES.filter(c => c.key !== 'all')
 
@@ -18,10 +19,7 @@ export function boardHref(edition: Edition, category = 'all') {
   return editionHref('/board', edition, { cat: category === 'all' ? undefined : category })
 }
 
-export function communityTitle(title: string) {
-  const clean = title.replace(/^\s*\[(?:뉴욕|뉴저지)\]\s*/, '').trim()
-  return clean || title
-}
+export { PROMO_MARKER, isPromotion, communityPostCategory, communityStoredCategory, communityTitle, communityStoredTitle, communityTitleEdition } from './community-promotion'
 
 export function relativeDate(date: string, now = Date.now()) {
   const delta = Math.max(0, Math.floor((now - new Date(date).getTime()) / 1000))

@@ -1,10 +1,31 @@
 import { Metadata } from 'next'
+import { cache } from 'react'
 import { notFound } from 'next/navigation'
 import { createServerSupabase } from '@/lib/supabase-server'
 import PostContent from './PostContent'
 
 // ISR: 60초마다 재생성
 export const revalidate = 60
+
+// React cache only deduplicates this request: unpublished/deleted content
+// is never placed into a persistent shared cache.
+const getPost = cache(async (id: string) => {
+  const supabase = createServerSupabase()
+  const { data } = await supabase.from('posts')
+    .select('id,title,content,thumbnail,category,created_at,type,region,town,user_id,image_url,published,users(nickname,avatar_animal)')
+    .eq('id', id).single()
+  if (data?.published === false) {
+    // Hide from public article URLs as well as lists, while retaining
+    // editing/preview access for the author and existing admin roles.
+    const { data: { user } } = await supabase.auth.getUser()
+    if (!user) return null
+    if (user.id !== data.user_id) {
+      const { data: profile } = await supabase.from('users').select('role').eq('id',user.id).single()
+      if (!profile || !['super','editor'].includes(profile.role)) return null
+    }
+  }
+  return data
+})
 
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || 'https://www.edongne.com'
 
@@ -34,12 +55,7 @@ function extractFirstImage(content: string): string | null {
 export async function generateMetadata(
   { params }: { params: { id: string } }
 ): Promise<Metadata> {
-  const supabase = createServerSupabase()
-  const { data: post } = await supabase
-    .from('posts')
-    .select('title, content, thumbnail, category, created_at, type')
-    .eq('id', params.id)
-    .single()
+  const post = await getPost(params.id)
 
   if (!post) {
     return {
@@ -61,6 +77,7 @@ export async function generateMetadata(
 
   return {
     title: post.title,
+    ...(post.published === false && {robots: {index:false,follow:false}}),
     description,
     openGraph: {
       title: post.title,
@@ -86,12 +103,7 @@ export async function generateMetadata(
 }
 
 export default async function PostPage({ params }: { params: { id: string } }) {
-  const supabase = createServerSupabase()
-  const { data: post } = await supabase
-    .from('posts')
-    .select('*, users(nickname, avatar_animal), votes(value)')
-    .eq('id', params.id)
-    .single()
+  const post = await getPost(params.id)
 
   // Return proper 404 status for deleted/missing posts (prevents Soft 404 SEO issue)
   if (!post) {

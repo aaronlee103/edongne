@@ -36,13 +36,13 @@ function ArticleLabel({post}: {post:MagazinePost}) {
   return <span className={`mag-label ${classifyEdition(post)}`}>{editionLabel(post)} · {label(post)}</span>
 }
 function ArticleCard({post}: {post:MagazinePost}) {
-  return <Link href={`/post/${post.id}`} className="mag-story" title={post.title}>
+  return <Link prefetch={false} href={`/post/${post.id}`} className="mag-story" title={post.title}>
     <Photo post={post}/><ArticleLabel post={post}/>
     <h3>{compactHeadline(post.title, 56)}</h3><div className="mag-meta">{dateLabel(post.created_at)} · 이동네</div>
   </Link>
 }
 function TopicRow({post}: {post:MagazinePost}) {
-  return <Link href={`/post/${post.id}`} className="mag-list-item" title={post.title}>
+  return <Link prefetch={false} href={`/post/${post.id}`} className="mag-list-item" title={post.title}>
     <div><ArticleLabel post={post}/><h3>{compactHeadline(post.title, 68)}</h3></div>
     <Photo post={post} small/>
   </Link>
@@ -50,7 +50,7 @@ function TopicRow({post}: {post:MagazinePost}) {
 function TownGroup({edition}: {edition:'ny'|'nj'}) {
   return <div className="mag-town-group"><h3>{EDITION_LABELS[edition]}</h3>
     <div className="mag-town-grid">
-    {TOWNS[edition].map(t=><Link key={t.en} href={editionHref('/',edition,{section:'town',town:t.ko})} className="mag-town">
+    {TOWNS[edition].map(t=><Link prefetch={false} key={t.en} href={editionHref('/',edition,{section:'town',town:t.ko})} className="mag-town">
       <strong>{t.ko}</strong><span>{t.en}</span></Link>)}
     </div>
   </div>
@@ -67,7 +67,7 @@ function TownSection({edition}: {edition:Edition}) {
 function Community({edition,questions}: {edition:Edition;questions:QuestionPost[]}) {
   return <section className="mag-section mag-service-section">
     <div className="mag-section-head"><h2>동네에 물어봐</h2><Link href={editionHref('/board',edition,{cat:'qna'})}>커뮤니티 보기</Link></div>
-    {questions.length ? questions.map(q=><Link key={q.id} href={`/post/${q.id}`} className="mag-question">
+    {questions.length ? questions.map(q=><Link prefetch={false} key={q.id} href={`/post/${q.id}`} className="mag-question">
       <div><small>{classifyEdition(q)==='unknown'?'지역 미분류':editionLabel(q)} · 질문답변</small><b>{q.title}</b></div><span>답변 보기</span>
     </Link>) : <div className="mag-empty-community">집이나 동네에 대해 궁금한 것을 이웃과 전문가에게 물어보세요.</div>}
     <div className="mag-ask"><span>동네에 대해 궁금한 점이 있나요?</span><Link className="mag-solid" href={editionHref('/write',edition,{category:'qna'})}>질문하기</Link></div>
@@ -108,7 +108,7 @@ function MarketStrip({posts,edition}: {posts:MagazinePost[];edition:Edition}) {
   ]
   return <div className={`mag-markets ${edition!=='all'?'regional-markets':''}`}>
     <div className="mag-market mag-market-title"><strong>부동산 시장</strong><span>최신 기사 기반</span></div>
-    {items.map(({post,k,title,href})=><Link className="mag-market" key={k} href={post?`/post/${post.id}`:href}>
+    {items.map(({post,k,title,href})=><Link prefetch={false} className="mag-market" key={k} href={post?`/post/${post.id}`:href}>
       <span>{k}</span><strong>{title}</strong><small>{post?compactHeadline(post.title,39):'관련 기사 보기'}</small>
     </Link>)}
   </div>
@@ -141,7 +141,7 @@ export default function HomeContent({posts,allPosts,questions,sponsors,edition,c
     {failed&&<div className="mag-warning" role="alert">기사를 불러오지 못했습니다. 잠시 후 새로고침해 주세요.</div>}
     {home ? <>
       {lead && <div className="mag-lead-grid">
-        <Link href={`/post/${lead.id}`} className="mag-feature" title={lead.title}>
+        <Link prefetch={false} href={`/post/${lead.id}`} className="mag-feature" title={lead.title}>
           <Photo post={lead} feature/><div><ArticleLabel post={lead}/><h2>{compactHeadline(lead.title, 78)}</h2>{lead.content&&<p>{lead.content.length>130?lead.content.slice(0,129)+'…':lead.content}</p>}<div className="mag-meta">{dateLabel(lead.created_at)} · 이동네</div></div>
         </Link>
         <aside className="mag-lead-list"><div className="mag-section-head"><h2>오늘의 주요 소식</h2><Link href={editionHref('/',edition,{section:'latest'})}>더 보기</Link></div>
