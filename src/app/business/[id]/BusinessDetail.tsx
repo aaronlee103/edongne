@@ -138,12 +138,12 @@ export default function BusinessDetailClient({ params }: { params: { id: string 
   }
 
   if (loading) {
-    return <div className="max-w-4xl mx-auto px-4 py-8"><p className="text-center text-muted py-12">불러오는 중...</p></div>
+    return <div className="mag-wrap service-page detail-page"><p className="text-center text-muted py-12">불러오는 중...</p></div>
   }
 
   if (!business) {
     return (
-      <div className="max-w-4xl mx-auto px-4 py-8">
+      <div className="mag-wrap service-page detail-page">
         <p className="text-center text-muted py-12">업체를 찾을 수 없습니다.</p>
         <Link href="/realtors" className="text-sm text-muted hover:text-primary">← 목록으로</Link>
       </div>
@@ -170,7 +170,7 @@ export default function BusinessDetailClient({ params }: { params: { id: string 
   }
 
   return (
-    <div className="max-w-4xl mx-auto px-4 py-8">
+    <div className="mag-wrap service-page detail-page">
       <Link href={TYPE_BACK[business.type] || '/realtors'} className="text-sm text-muted hover:text-primary mb-6 inline-block">
         ← 목록으로 돌아가기
       </Link>

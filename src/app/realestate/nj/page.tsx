@@ -172,7 +172,7 @@ export default async function NJRealEstatePillarPage() {
   }
 
   const SectionLink = ({ href, children }: { href: string; children: React.ReactNode }) => (
-    <Link href={href} className="text-[#FF6B35] hover:underline font-medium">
+    <Link href={href} className="text-[#bc361d] hover:underline font-medium">
       {children} →
     </Link>
   )
@@ -207,10 +207,10 @@ export default async function NJRealEstatePillarPage() {
         dangerouslySetInnerHTML={{ __html: JSON.stringify(faqLd) }}
       />
 
-      <article className="max-w-4xl mx-auto px-4 py-8 md:py-12">
+      <article className="mag-wrap service-page guide-page service-prose">
         {/* 브레드크럼 */}
         <nav className="text-sm text-gray-500 mb-6">
-          <Link href="/" className="hover:text-[#FF6B35]">홈</Link>
+          <Link href="/" className="hover:text-[#bc361d]">홈</Link>
           {' › '}
           <span>부동산 가이드</span>
           {' › '}
@@ -218,8 +218,8 @@ export default async function NJRealEstatePillarPage() {
         </nav>
 
         {/* 헤더 */}
-        <header className="mb-10">
-          <span className="inline-block px-3 py-1 bg-[#FF6B35] text-white text-xs font-semibold rounded-full mb-3">
+        <header className="mb-10 guide-heading">
+          <span className="inline-block px-3 py-1 bg-[#bc361d] text-white text-xs font-semibold rounded-full mb-3">
             종합 가이드
           </span>
           <h1 className="text-3xl md:text-4xl font-bold text-gray-900 leading-tight mb-3">
@@ -229,7 +229,7 @@ export default async function NJRealEstatePillarPage() {
             뉴저지 부동산 시장은 2026년 5월 기준 중간 주택 가격이 <strong className="text-gray-900">$540,000</strong>으로 전년 대비 4.2% 상승했습니다. Bergen County 한인 밀집 지역은 매물 부족과 학군 수요로 가격 상승세가 이어지고 있습니다. 본 가이드는 NJ 부동산 매수를 고려하시는 한인 가족이 알아야 할 시장 현황, 매수 절차, 모기지, 동네 선택, 학군, 세금까지 종합 정리한 자료입니다.
           </p>
           <p className="text-sm text-gray-500 mt-4">
-            업데이트: 2026년 5월 · 이동네 편집팀 · 약 15분 읽기
+            자료 기준: 2026년 5월 (현재 시장과 다를 수 있음) · 이동네 편집팀 · 약 15분 읽기
           </p>
         </header>
 
@@ -237,15 +237,15 @@ export default async function NJRealEstatePillarPage() {
         <nav className="bg-gray-50 border border-gray-200 rounded-xl p-5 mb-10">
           <h2 className="text-base font-semibold text-gray-900 mb-3">📋 목차</h2>
           <ol className="text-sm space-y-1.5 text-gray-700">
-            <li><a href="#market" className="hover:text-[#FF6B35]">1. 2026년 뉴저지 부동산 시장 현황</a></li>
-            <li><a href="#process" className="hover:text-[#FF6B35]">2. 뉴저지 부동산 매수 절차 6단계</a></li>
-            <li><a href="#mortgage" className="hover:text-[#FF6B35]">3. 모기지·자금 조달 가이드</a></li>
-            <li><a href="#towns" className="hover:text-[#FF6B35]">4. 한인 인기 동네 Top 10</a></li>
-            <li><a href="#schools" className="hover:text-[#FF6B35]">5. 학군·교육 가이드</a></li>
-            <li><a href="#taxes" className="hover:text-[#FF6B35]">6. 세금·재산세</a></li>
-            <li><a href="#legal" className="hover:text-[#FF6B35]">7. 법률·계약 주의사항</a></li>
-            <li><a href="#agents" className="hover:text-[#FF6B35]">8. 추천 한인 부동산 에이전트</a></li>
-            <li><a href="#faq" className="hover:text-[#FF6B35]">9. 자주 묻는 질문 (FAQ)</a></li>
+            <li><a href="#market" className="hover:text-[#bc361d]">1. 2026년 뉴저지 부동산 시장 현황</a></li>
+            <li><a href="#process" className="hover:text-[#bc361d]">2. 뉴저지 부동산 매수 절차 6단계</a></li>
+            <li><a href="#mortgage" className="hover:text-[#bc361d]">3. 모기지·자금 조달 가이드</a></li>
+            <li><a href="#towns" className="hover:text-[#bc361d]">4. 한인 인기 동네 Top 10</a></li>
+            <li><a href="#schools" className="hover:text-[#bc361d]">5. 학군·교육 가이드</a></li>
+            <li><a href="#taxes" className="hover:text-[#bc361d]">6. 세금·재산세</a></li>
+            <li><a href="#legal" className="hover:text-[#bc361d]">7. 법률·계약 주의사항</a></li>
+            <li><a href="#agents" className="hover:text-[#bc361d]">8. 추천 한인 부동산 에이전트</a></li>
+            <li><a href="#faq" className="hover:text-[#bc361d]">9. 자주 묻는 질문 (FAQ)</a></li>
           </ol>
         </nav>
 
@@ -285,27 +285,27 @@ export default async function NJRealEstatePillarPage() {
         <section id="process" className="mb-12 scroll-mt-20">
           <h2 className="text-2xl font-bold text-gray-900 mb-4">2. 뉴저지 부동산 매수 절차 6단계</h2>
           <div className="space-y-5 text-gray-800 leading-relaxed">
-            <div className="border-l-4 border-[#FF6B35] pl-4">
+            <div className="border-l-4 border-[#bc361d] pl-4">
               <h3 className="font-semibold text-lg mb-1">Step 1. 모기지 사전 승인 (Pre-Approval) — 1~2주</h3>
               <p>은행 또는 모기지 브로커에 신용·소득·자산 서류를 제출하고 사전 승인을 받습니다. 매물 쇼핑 시 셀러에게 신뢰를 주는 핵심 문서로, NJ 시장에서는 거의 필수입니다. 한인 모기지 브로커를 이용하면 한국어 상담 + 본국 송금 자산 인정 등의 도움을 받을 수 있습니다.</p>
             </div>
-            <div className="border-l-4 border-[#FF6B35] pl-4">
+            <div className="border-l-4 border-[#bc361d] pl-4">
               <h3 className="font-semibold text-lg mb-1">Step 2. 매물 쇼핑 — 수주~수개월</h3>
               <p>한인 부동산 에이전트와 함께 동네·예산·학군 조건에 맞는 매물을 보러 다닙니다. NJ에서는 보통 매수자 에이전트와 매도자 에이전트가 따로 있고, 매수자 에이전트 비용은 셀러가 지불합니다. Bergen County 인기 매물은 리스팅 후 1주 내 다수 오퍼가 들어옵니다.</p>
             </div>
-            <div className="border-l-4 border-[#FF6B35] pl-4">
+            <div className="border-l-4 border-[#bc361d] pl-4">
               <h3 className="font-semibold text-lg mb-1">Step 3. 오퍼 제출 및 수락 — 1~3일</h3>
               <p>가격, closing 날짜, 컨티전시(financing, inspection, appraisal) 조건을 포함한 오퍼를 제출합니다. NJ는 보통 변호사 검토 기간(Attorney Review) 3일이 의무화되어 있어 양측이 변호사를 선임해 계약서를 다듬는 단계가 있습니다.</p>
             </div>
-            <div className="border-l-4 border-[#FF6B35] pl-4">
+            <div className="border-l-4 border-[#bc361d] pl-4">
               <h3 className="font-semibold text-lg mb-1">Step 4. 인스펙션 & 감정평가 — 2주</h3>
               <p>전문 인스펙터가 주택의 구조·기계·전기·배관·지붕·HVAC을 점검합니다. 비용은 보통 $500~$1,000. 중대한 결함 발견 시 가격 재협상 또는 셀러 수리 요청이 가능합니다. 별도로 모기지 회사가 감정평가사를 보내 시장가 평가를 진행합니다.</p>
             </div>
-            <div className="border-l-4 border-[#FF6B35] pl-4">
+            <div className="border-l-4 border-[#bc361d] pl-4">
               <h3 className="font-semibold text-lg mb-1">Step 5. 모기지 최종 승인 (Clear to Close) — 3~4주</h3>
               <p>은행이 모든 서류·감정평가·타이틀 보고서를 검토 후 최종 승인합니다. 이 기간 동안 신용도에 영향 주는 행위(신용카드 신규 발급, 큰 가전 구매, 직장 이직)를 절대 피해야 합니다.</p>
             </div>
-            <div className="border-l-4 border-[#FF6B35] pl-4">
+            <div className="border-l-4 border-[#bc361d] pl-4">
               <h3 className="font-semibold text-lg mb-1">Step 6. 클로징 (Closing) — 1일</h3>
               <p>변호사 사무실에서 모든 서류에 서명하고 매도자에게 자금이 송금됩니다. 매수자는 cashier&apos;s check 또는 wire transfer로 다운페이먼트와 클로징 비용을 준비해야 합니다. 클로징 직전 매물 최종 점검(walkthrough)을 통해 매물 상태를 확인합니다.</p>
             </div>
@@ -370,7 +370,7 @@ export default async function NJRealEstatePillarPage() {
               <div key={town.name} className="bg-white border border-gray-200 rounded-lg p-4">
                 <div className="flex justify-between items-start mb-2">
                   <h3 className="font-semibold text-lg">
-                    <span className="text-[#FF6B35] mr-2">{i + 1}.</span>
+                    <span className="text-[#bc361d] mr-2">{i + 1}.</span>
                     {town.name} <span className="text-gray-500 font-normal text-base">({town.kor})</span>
                   </h3>
                   <span className="text-sm font-medium text-gray-700 whitespace-nowrap">중간가 {town.price}</span>
@@ -471,7 +471,7 @@ export default async function NJRealEstatePillarPage() {
             </p>
             <Link
               href={editionHref('/realtors','nj')}
-              className="inline-block bg-[#FF6B35] hover:bg-[#e55a2b] text-white font-semibold px-6 py-2.5 rounded-lg transition"
+              className="inline-block bg-[#bc361d] hover:bg-[#e55a2b] text-white font-semibold px-6 py-2.5 rounded-lg transition"
             >
               에이전트 전체 보기
             </Link>
@@ -523,7 +523,7 @@ export default async function NJRealEstatePillarPage() {
           <div className="flex flex-wrap justify-center gap-3">
             <Link
               href={editionHref('/realtors','nj')}
-              className="inline-block bg-[#FF6B35] hover:bg-[#e55a2b] text-white font-semibold px-6 py-3 rounded-lg transition"
+              className="inline-block bg-[#bc361d] hover:bg-[#e55a2b] text-white font-semibold px-6 py-3 rounded-lg transition"
             >
               에이전트 찾기
             </Link>

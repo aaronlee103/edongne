@@ -41,7 +41,7 @@ export default function ListingDetailPage() {
   if (!listing) return <div className="max-w-4xl mx-auto px-4 py-20 text-center text-gray-400">매물을 찾을 수 없습니다.</div>;
 
   return (
-    <div className="max-w-4xl mx-auto px-4 py-8">
+    <div className="mag-wrap service-page detail-page">
       {/* 뒤로가기 */}
       <Link href={`/listings?type=${listing.type}`} className="text-sm text-gray-500 hover:text-black mb-4 inline-block">
         ← 매물 목록으로

@@ -1,6 +1,8 @@
 'use client'
 
 import { useEffect, useState } from 'react'
+import Link from 'next/link'
+import Image from 'next/image'
 import { createClient } from '@/lib/supabase-client'
 
 export default function AuthPage() {
@@ -46,10 +48,11 @@ export default function AuthPage() {
   }
 
   return (
-    <div className="max-w-md mx-auto px-4 py-16">
+    <div className="mag-wrap service-page auth-page"><div className="auth-panel">
       <div className="text-center mb-8">
-        <h1 className="text-2xl font-bold mb-2">이동네 로그인</h1>
-        <p className="text-sm text-muted">뉴욕·뉴저지 부동산 매거진</p>
+        <Image src="/logo.svg" alt="이동네" width={132} height={56} className="mx-auto mb-6"/>
+        <h1 className="text-2xl font-bold mb-2">이동네에 오신 것을 환영합니다.</h1>
+        <p className="text-sm text-muted">동네 질문, 댓글, 관심 글 저장을 위해 로그인하세요.</p>
       </div>
 
       <div className="space-y-3">
@@ -71,9 +74,9 @@ export default function AuthPage() {
           {loading === 'facebook' ? '로그인 중...' : 'Facebook으로 계속하기'}
         </button>
         <p className="text-xs text-muted text-center mt-4">
-          가입 시 이용약관 및 개인정보처리방침에 동의하게 됩니다.
+          가입 시 <Link className="underline" href="/community-guidelines">커뮤니티 운영정책</Link> 및 <Link className="underline" href="/privacy">개인정보처리방침</Link>을 확인해 주세요.
         </p>
       </div>
-    </div>
+    </div></div>
   )
 }

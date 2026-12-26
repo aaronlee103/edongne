@@ -77,7 +77,7 @@ export default function BusinessDashboard() {
   const canWriteMagazine = business.plan === 'premium' || business.plan === 'pro'
 
   return (
-    <div className="max-w-4xl mx-auto px-4 py-8">
+    <div className="mag-wrap service-page detail-page">
       <div className="flex items-center justify-between mb-8">
         <div>
           <h1 className="text-2xl font-bold">광고 관리</h1>
@@ -86,7 +86,7 @@ export default function BusinessDashboard() {
         <div className="flex gap-2">
           <Link href={`/business/${bizId}`} className="text-xs border border-border px-3 py-1.5 rounded-full hover:bg-gray-50">업체 페이지</Link>
           {business.plan === 'basic' && (
-            <Link href="/pricing" className="text-xs bg-black text-white px-3 py-1.5 rounded-full hover:bg-gray-800">플랜 업그레이드</Link>
+            <Link href="/pricing" className="text-xs bg-black text-white px-3 py-1.5 rounded-full hover:bg-gray-800">이용 변경 문의</Link>
           )}
         </div>
       </div>
@@ -114,9 +114,9 @@ export default function BusinessDashboard() {
       {/* 플랜 안내 */}
       {business.plan === 'basic' && (
         <div className="bg-gray-50 border border-border rounded-lg p-5 mb-8">
-          <h3 className="font-bold text-sm mb-2">프리미엄으로 업그레이드하세요</h3>
+          <h3 className="font-bold text-sm mb-2">광고 및 이용 변경 상담</h3>
           <p className="text-xs text-muted mb-3">상위 노출, PREMIUM 배지, 통계 대시보드 등 더 많은 기능을 사용할 수 있습니다.</p>
-          <Link href="/pricing" className="text-xs bg-black text-white px-4 py-1.5 rounded-full hover:bg-gray-800">요금 확인하기</Link>
+          <Link href="/pricing" className="text-xs bg-black text-white px-4 py-1.5 rounded-full hover:bg-gray-800">광고 상담</Link>
         </div>
       )}
 

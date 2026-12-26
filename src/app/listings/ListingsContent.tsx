@@ -6,6 +6,7 @@ import { createClient } from '@/lib/supabase-client';
 import { useRegion } from '@/context/RegionContext';
 import { useSearchParams } from 'next/navigation';
 import Link from 'next/link';
+import ServiceHeader from '@/components/layout/ServiceHeader';
 
 const ITEMS_PER_PAGE = 12;
 
@@ -29,6 +30,7 @@ export default function ListingsContent() {
   const searchParams = useSearchParams();
   const [listings, setListings] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
   const [currentPage, setCurrentPage] = useState(1);
   const [type, setType] = useState<'sale' | 'rent'>(
     (searchParams.get('type') as 'sale' | 'rent') || 'rent'
@@ -42,7 +44,7 @@ export default function ListingsContent() {
 
   async function fetchListings() {
     setLoading(true);
-    const { data } = await supabase
+    const { data, error } = await supabase
       .from('listings')
       .select('*, users:user_id(nickname, avatar_url), businesses:business_id(name, plan)')
       .eq('type', type)
@@ -50,6 +52,7 @@ export default function ListingsContent() {
       .or(regionFilter(regionCode))
       .order('created_at', { ascending: false });
 
+    setLoadError(!!error);
     setListings(data || []);
     setLoading(false);
     setCurrentPage(1);
@@ -82,19 +85,8 @@ export default function ListingsContent() {
   };
 
   return (
-    <div className="max-w-6xl mx-auto px-4 py-8">
-      <div className="flex items-center justify-between mb-4">
-        <div>
-          <h1 className="text-2xl font-bold">부동산 매물</h1>
-          <p className="text-gray-500 text-sm mt-1">NY/NJ 한인 부동산 매물 정보</p>
-        </div>
-        <Link
-          href="/listings/new"
-          className="bg-black text-white text-sm px-4 py-2 rounded-lg hover:bg-gray-800"
-        >
-          + 매물 등록
-        </Link>
-      </div>
+    <div className="mag-wrap service-page">
+      <ServiceHeader title="부동산 매물" description="뉴욕·뉴저지 매매와 렌트 정보를 살펴보세요." category="부동산" action={<Link href="/listings/new" className="service-primary">매물 등록 +</Link>}/>
 
       {/* 매매/렌트 탭 */}
       <div className="flex gap-2 mb-4">
@@ -106,7 +98,7 @@ export default function ListingsContent() {
               type === t ? 'bg-black text-white' : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
             }`}
           >
-            {t === 'sale' ? '맠매' : '렌트'}
+            {t === 'sale' ? '매매' : '렌트'}
           </button>
         ))}
       </div>
@@ -127,14 +119,11 @@ export default function ListingsContent() {
       </div>
 
       {loading ? (
-        <div className="text-center py-20 text-gray-400">로딩 중...</div>
+        <div className="service-state" role="status">매물을 불러오는 중입니다.</div>
+      ) : loadError ? (
+        <div className="service-state"><h2>정보를 불러오지 못했어요.</h2><p>잠시 후 다시 시도해 주세요.</p><button className="service-outline" onClick={fetchListings}>다시 시도</button></div>
       ) : paginated.length === 0 ? (
-        <div className="text-center py-20">
-          <p className="text-gray-400 mb-4">등록된 매물이 없습니다.</p>
-          <Link href="/listings/new" className="text-sm text-blue-500 hover:underline">
-            첫 매물을 등록해보세요 →
-          </Link>
-        </div>
+        <div className="directory-empty"><h2>등록된 매물이 아직 없습니다.</h2><p>부동산 가이드에서 지역과 주택 정보를 확인하거나 전문가 등록을 문의할 수 있습니다.</p><div className="service-actions"><Link className="service-primary" href="/realestate">부동산 가이드</Link><Link className="service-outline" href="/pricing">광고·등록 문의</Link></div></div>
       ) : (
         <>
           {/* 카드 그리드 */}
@@ -171,7 +160,7 @@ export default function ListingsContent() {
 
                     {/* 정보 */}
                     <div className="p-3">
-                      <p className="text-lg font-bold text-orange-500">
+                      <p className="text-lg font-bold text-[#bc361d]">
                         {formatPrice(listing.price, listing.type)}
                       </p>
                       <h3 className="font-medium text-sm mt-1 line-clamp-1">{listing.title}</h3>
@@ -237,7 +226,7 @@ export default function ListingsContent() {
               </button>
             </div>
           )}
-          <p className="text-center text-xs text-gray-400 mt-3">܇� {sorted.length}개 매물</p>
+          <p className="text-center text-xs text-gray-400 mt-3">총 {sorted.length}개 매물</p>
         </>
       )}
     </div>

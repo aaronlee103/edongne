@@ -165,7 +165,7 @@ export default function EditPostPage() {
   }
 
   return (
-    <div className="max-w-3xl mx-auto px-4 py-8">
+    <div className="mag-wrap service-page service-narrow editor-page">
       <h1 className="text-2xl font-bold mb-6">{isMagazine ? '매거진 글 수정' : '글 수정'}</h1>
 
       <form onSubmit={handleSubmit} className="space-y-4">

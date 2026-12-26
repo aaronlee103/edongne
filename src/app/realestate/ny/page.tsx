@@ -199,17 +199,17 @@ export default async function NYRealEstatePillarPage() {
         dangerouslySetInnerHTML={{ __html: JSON.stringify(faqLd) }}
       />
 
-      <article className="max-w-4xl mx-auto px-4 py-8 md:py-12">
+      <article className="mag-wrap service-page guide-page service-prose">
         <nav className="text-sm text-gray-500 mb-6">
-          <Link href="/" className="hover:text-[#FF6B35]">홈</Link>
+          <Link href="/" className="hover:text-[#bc361d]">홈</Link>
           {' › '}
           <span>부동산 가이드</span>
           {' › '}
           <span className="text-gray-900">뉴욕 부동산</span>
         </nav>
 
-        <header className="mb-10">
-          <span className="inline-block px-3 py-1 bg-[#FF6B35] text-white text-xs font-semibold rounded-full mb-3">
+        <header className="mb-10 guide-heading">
+          <span className="inline-block px-3 py-1 bg-[#bc361d] text-white text-xs font-semibold rounded-full mb-3">
             종합 가이드
           </span>
           <h1 className="text-3xl md:text-4xl font-bold text-gray-900 leading-tight mb-3">
@@ -219,22 +219,22 @@ export default async function NYRealEstatePillarPage() {
             뉴욕 부동산은 미국에서 가장 복잡하고 독특한 시장입니다. <strong className="text-gray-900">Co-op과 Condo</strong>의 차이, 보드 승인 절차, Mansion Tax, Mortgage Recording Tax 등 다른 지역에는 없는 특수 사항이 많습니다. 본 가이드는 NY 부동산 매수를 고려하시는 한인 가족·전문직·투자자가 알아야 할 시장 구조, 매수 절차, 한인 인기 동네(Flushing·Bayside·Great Neck), 학군, 세금까지 종합 정리했습니다.
           </p>
           <p className="text-sm text-gray-500 mt-4">
-            업데이트: 2026년 5월 · 이동네 편집팀 · 약 18분 읽기
+            자료 기준: 2026년 5월 (현재 시장과 다를 수 있음) · 이동네 편집팀 · 약 18분 읽기
           </p>
         </header>
 
         <nav className="bg-gray-50 border border-gray-200 rounded-xl p-5 mb-10">
           <h2 className="text-base font-semibold text-gray-900 mb-3">📋 목차</h2>
           <ol className="text-sm space-y-1.5 text-gray-700">
-            <li><a href="#market" className="hover:text-[#FF6B35]">1. 2026년 뉴욕 부동산 시장 현황</a></li>
-            <li><a href="#coop-condo" className="hover:text-[#FF6B35]">2. Co-op vs Condo 완벽 비교</a></li>
-            <li><a href="#process" className="hover:text-[#FF6B35]">3. 뉴욕 부동산 매수 절차</a></li>
-            <li><a href="#mortgage" className="hover:text-[#FF6B35]">4. 모기지·자금 조달</a></li>
-            <li><a href="#towns" className="hover:text-[#FF6B35]">5. 한인 인기 동네 Top 10</a></li>
-            <li><a href="#schools" className="hover:text-[#FF6B35]">6. 학군·교육</a></li>
-            <li><a href="#taxes" className="hover:text-[#FF6B35]">7. 세금·재산세·Mansion Tax</a></li>
-            <li><a href="#agents" className="hover:text-[#FF6B35]">8. 추천 한인 부동산 에이전트</a></li>
-            <li><a href="#faq" className="hover:text-[#FF6B35]">9. 자주 묻는 질문 (FAQ)</a></li>
+            <li><a href="#market" className="hover:text-[#bc361d]">1. 2026년 뉴욕 부동산 시장 현황</a></li>
+            <li><a href="#coop-condo" className="hover:text-[#bc361d]">2. Co-op vs Condo 완벽 비교</a></li>
+            <li><a href="#process" className="hover:text-[#bc361d]">3. 뉴욕 부동산 매수 절차</a></li>
+            <li><a href="#mortgage" className="hover:text-[#bc361d]">4. 모기지·자금 조달</a></li>
+            <li><a href="#towns" className="hover:text-[#bc361d]">5. 한인 인기 동네 Top 10</a></li>
+            <li><a href="#schools" className="hover:text-[#bc361d]">6. 학군·교육</a></li>
+            <li><a href="#taxes" className="hover:text-[#bc361d]">7. 세금·재산세·Mansion Tax</a></li>
+            <li><a href="#agents" className="hover:text-[#bc361d]">8. 추천 한인 부동산 에이전트</a></li>
+            <li><a href="#faq" className="hover:text-[#bc361d]">9. 자주 묻는 질문 (FAQ)</a></li>
           </ol>
         </nav>
 
@@ -312,31 +312,31 @@ export default async function NYRealEstatePillarPage() {
         <section id="process" className="mb-12 scroll-mt-20">
           <h2 className="text-2xl font-bold text-gray-900 mb-4">3. 뉴욕 부동산 매수 절차</h2>
           <div className="space-y-5 text-gray-800 leading-relaxed">
-            <div className="border-l-4 border-[#FF6B35] pl-4">
+            <div className="border-l-4 border-[#bc361d] pl-4">
               <h3 className="font-semibold text-lg mb-1">Step 1. Pre-Approval — 1~2주</h3>
               <p>모기지 회사로부터 사전 승인. NY에서는 한국 본국 송금 자금이 있는 경우 자금 출처 증명(60일 통장 명세서, Gift Letter)을 미리 준비해야 합니다.</p>
             </div>
-            <div className="border-l-4 border-[#FF6B35] pl-4">
+            <div className="border-l-4 border-[#bc361d] pl-4">
               <h3 className="font-semibold text-lg mb-1">Step 2. 매물 쇼핑 — 수개월</h3>
               <p>Co-op/Condo/Townhouse/단독주택 중 선택. 한인 에이전트와 함께 빌딩 상태·관리비·보드 까다로움도 확인.</p>
             </div>
-            <div className="border-l-4 border-[#FF6B35] pl-4">
+            <div className="border-l-4 border-[#bc361d] pl-4">
               <h3 className="font-semibold text-lg mb-1">Step 3. Offer 제출 — 1~3일</h3>
               <p>NY는 Offer 단계에서 구두 협상이 일반적입니다. 합의 후 매수자 변호사가 매매 계약서(Contract of Sale)를 검토합니다.</p>
             </div>
-            <div className="border-l-4 border-[#FF6B35] pl-4">
+            <div className="border-l-4 border-[#bc361d] pl-4">
               <h3 className="font-semibold text-lg mb-1">Step 4. 계약 서명 + 10% 다운페이먼트 — 2~3주</h3>
               <p>변호사 검토 완료 후 매수자가 매매 계약서에 서명하고 매매가의 10%를 매도자 변호사 escrow에 예치합니다. NJ와 달리 Attorney Review 의무 기간이 없습니다.</p>
             </div>
-            <div className="border-l-4 border-[#FF6B35] pl-4">
+            <div className="border-l-4 border-[#bc361d] pl-4">
               <h3 className="font-semibold text-lg mb-1">Step 5. 인스펙션 & 감정평가 — 2주</h3>
               <p>Townhouse·단독주택은 매수 전 인스펙션 필수. Condo·Co-op은 보통 빌딩 자체는 인스펙션 안 하나 유닛 내부는 가능. 모기지 회사 감정평가 별도 진행.</p>
             </div>
-            <div className="border-l-4 border-[#FF6B35] pl-4">
+            <div className="border-l-4 border-[#bc361d] pl-4">
               <h3 className="font-semibold text-lg mb-1">Step 6. Co-op만 — Board Package + 인터뷰 — 2~4주</h3>
               <p>30~50페이지 분량 보드 패키지(재정·추천서·세금 신고서) 제출 후 인터뷰. 보드는 거부 권한이 있고 이유 설명 의무 없음. 한인 에이전트의 코칭이 매우 중요한 단계.</p>
             </div>
-            <div className="border-l-4 border-[#FF6B35] pl-4">
+            <div className="border-l-4 border-[#bc361d] pl-4">
               <h3 className="font-semibold text-lg mb-1">Step 7. Closing — 1일</h3>
               <p>변호사·은행·매도자·매수자가 한 자리에 모여 서류 서명. 매수자는 cashier&apos;s check 또는 wire transfer로 잔금 + closing 비용 지불. Condo는 보통 매수 후 60~90일, Co-op은 90~120일 소요.</p>
             </div>
@@ -372,7 +372,7 @@ export default async function NYRealEstatePillarPage() {
             </div>
           )}
           <div className="mt-6">
-            <Link href={editionHref('/mortgage','ny')} className="text-[#FF6B35] hover:underline font-medium">뉴욕 한인 모기지 브로커 보기 →</Link>
+            <Link href={editionHref('/mortgage','ny')} className="text-[#bc361d] hover:underline font-medium">뉴욕 한인 모기지 브로커 보기 →</Link>
           </div>
         </section>
 
@@ -395,7 +395,7 @@ export default async function NYRealEstatePillarPage() {
               <div key={town.name} className="bg-white border border-gray-200 rounded-lg p-4">
                 <div className="flex justify-between items-start mb-2">
                   <h3 className="font-semibold text-lg">
-                    <span className="text-[#FF6B35] mr-2">{i + 1}.</span>
+                    <span className="text-[#bc361d] mr-2">{i + 1}.</span>
                     {town.name} <span className="text-gray-500 font-normal text-base">({town.kor})</span>
                   </h3>
                   <span className="text-sm font-medium text-gray-700 whitespace-nowrap">중간가 {town.price}</span>
@@ -462,7 +462,7 @@ export default async function NYRealEstatePillarPage() {
             </p>
             <Link
               href={editionHref('/realtors','ny')}
-              className="inline-block bg-[#FF6B35] hover:bg-[#e55a2b] text-white font-semibold px-6 py-2.5 rounded-lg transition"
+              className="inline-block bg-[#bc361d] hover:bg-[#e55a2b] text-white font-semibold px-6 py-2.5 rounded-lg transition"
             >
               에이전트 전체 보기
             </Link>
@@ -514,7 +514,7 @@ export default async function NYRealEstatePillarPage() {
           <div className="flex flex-wrap justify-center gap-3">
             <Link
               href={editionHref('/realtors','ny')}
-              className="inline-block bg-[#FF6B35] hover:bg-[#e55a2b] text-white font-semibold px-6 py-3 rounded-lg transition"
+              className="inline-block bg-[#bc361d] hover:bg-[#e55a2b] text-white font-semibold px-6 py-3 rounded-lg transition"
             >
               에이전트 찾기
             </Link>

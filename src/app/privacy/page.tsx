@@ -1,12 +1,13 @@
+import ServiceHeader from '@/components/layout/ServiceHeader'
+
 export const dynamic = 'force-static'
 
 export default function PrivacyPage() {
   return (
-    <div className="max-w-3xl mx-auto px-4 py-12">
-      <h1 className="text-2xl font-bold mb-2">개인정보처리방침</h1>
-      <p className="text-sm text-muted mb-8">시행일: 2025년 1월 1일</p>
+    <div className="mag-wrap service-page service-narrow">
+      <ServiceHeader title="개인정보처리방침" description="시행일: 2025년 1월 1일" category="이동네"/>
 
-      <div className="space-y-6 text-sm leading-relaxed text-gray-700">
+      <div className="space-y-6 service-prose text-gray-700">
         <section>
           <h2 className="text-lg font-semibold mb-2 text-gray-900">1. 수집하는 개인정보</h2>
           <p>이동네(edongne.com)는 서비스 이용 시 다음의 개인정보를 수집합니다:</p>

@@ -1,12 +1,12 @@
-import { Suspense } from 'react';
-import BusinessesContent from './BusinessesContent';
+import { Suspense } from 'react'
+import type { Metadata } from 'next'
+import BusinessesContent from '@/app/businesses/BusinessesContent'
 
-export const dynamic = 'force-dynamic';
+export const metadata: Metadata = { title: '전문가 찾기', alternates: { canonical: '/businesses' } }
+export const dynamic = 'force-dynamic'
 
-export default function BusinessesPage() {
-  return (
-    <Suspense fallback={<div className="text-center py-20 text-gray-400">로딩 중...</div>}>
-      <BusinessesContent />
-    </Suspense>
-  );
+export default function Page() {
+  return <Suspense fallback={<div className="service-state" role="status">전문가 정보를 불러오는 중입니다.</div>}>
+    <BusinessesContent/>
+  </Suspense>
 }

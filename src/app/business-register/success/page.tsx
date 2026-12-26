@@ -35,8 +35,8 @@ function SuccessContent() {
       <div className="max-w-2xl mx-auto px-4 py-16 text-center">
         <div className="text-4xl mb-4">⚠️</div>
         <h1 className="text-xl font-bold mb-2">결제 정보를 확인할 수 없습니다</h1>
-        <p className="text-muted text-sm mb-6">문제가 지속되면 aaronlee103@gmail.com 으로 문의해주세요.</p>
-        <Link href="/business-register" className="text-sm text-blue-600 underline">다시 시도하기</Link>
+        <p className="text-muted text-sm mb-6">문제가 지속되면 info@edongne.com 으로 문의해주세요.</p>
+        <Link href="/business-register" className="text-sm text-blue-600 underline">등록 문의</Link>
       </div>
     )
   }
@@ -55,7 +55,7 @@ function SuccessContent() {
           홈으로
         </Link>
         <Link href="/pricing" className="bg-black text-white px-6 py-2.5 rounded-full text-sm hover:bg-gray-800">
-          플랜 업그레이드
+          광고 상담
         </Link>
       </div>
     </div>
