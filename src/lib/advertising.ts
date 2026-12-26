@@ -23,3 +23,8 @@ export const COMMERCIAL_TOPICS: Record<string, string> = {
   advertising: '광고 상담',
   partnership: '콘텐츠 제휴',
 }
+
+/** Commercial entry points use the form, with email remaining a fallback. */
+export function inquiryHref(topic='advertising'){
+  return '/contact?topic='+encodeURIComponent(topic)
+}

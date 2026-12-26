@@ -1,23 +1,64 @@
-/** Keep published metadata and the complete title intact; split only the visible headline. */
+/** Split existing editorial titles at meaningful boundaries without changing stored
+ * copy, URLs or facts. New editorial titles use the same em-dash convention. */
+export const HEADLINE_LIMIT = 64
+export const DECK_LIMIT = 160
+export function joinEditorialTitle(headline:string, deck:string) {
+  return [headline.trim(),deck.trim()].filter(Boolean).join(' — ')
+}
 export function splitEditorialHeadline(title: string): {headline: string; deck: string} {
   const clean=title.trim()
-  const divider=clean.match(/\s+[—–]\s+/)
-  if(divider?.index!==undefined && clean.length>48){
+  // Em dash is an editorial divider, including older entries without spaces.
+  const divider=clean.match(/\s*—\s*|\s+–\s+/)
+  if(divider?.index!==undefined){
     const first=clean.slice(0,divider.index).trim()
     const second=clean.slice(divider.index+divider[0].length).trim()
     const vague=/^\d{1,2}월\s*\d{1,2}일/.test(first)||/(서명했다|거부권을 행사했다|발표했다)$/.test(first)
-    if(!vague&&first.length>=10&&first.length<=72&&second) return {headline:first,deck:second}
+    if(first.length>=10&&first.length<=HEADLINE_LIMIT&&second&&!vague) return {headline:first,deck:second}
     if(vague&&second){
-      const pivot=second.indexOf(': ')
+      const pivot=second.search(/:\s|[;；]\s|,\s/)
       const candidate=pivot===-1?second:second.slice(0,pivot).trim()
-      if(candidate.length>=14&&candidate.length<=95)
-        return {headline:candidate,deck:[first,pivot===-1?'':second.slice(pivot+2).trim()].filter(Boolean).join(' · ')}
+      if(candidate.length>=7&&candidate.length<=HEADLINE_LIMIT)
+        return {headline:candidate,deck:[first,pivot===-1?'':second.slice(pivot+1).trim()].filter(Boolean).join(' · ')}
+    }
+    if(first.length>=10&&first.length<=HEADLINE_LIMIT&&second)return {headline:first,deck:second}
+  }
+  // Prefer a semantic boundary, rather than cutting a sentence or a number.
+  if(clean.length>HEADLINE_LIMIT){
+    const boundaries=[...clean.matchAll(/:\s|[;；]\s|[?!]\s|\s+[—–]\s+|,\s/g)]
+      .filter(m=>m.index!==undefined&&m.index>=18&&m.index<=HEADLINE_LIMIT)
+    const boundary=boundaries.find(m=>m[0].includes(':'))||boundaries[0]
+    if(boundary?.index!==undefined){
+      const end=boundary.index+(/[?!]/.test(boundary[0])?1:0)
+      const headline=clean.slice(0,end).trim()
+      const deck=clean.slice(boundary.index+boundary[0].length).trim()
+      if(deck)return {headline,deck}
     }
   }
-  // Do not arbitrarily truncate a title with no meaningful editorial split.
-  const colon=clean.indexOf(': ')
-  if(clean.length>90&&colon>=16&&colon<=78) return {headline:clean.slice(0,colon),deck:clean.slice(colon+2).trim()}
   return {headline:clean,deck:''}
+}
+export function editorialTitleOnSave(headline:string, deck:string, original?:string) {
+  const previous=original?splitEditorialHeadline(original):null
+  if(previous&&previous.headline===headline.trim()&&previous.deck===deck.trim())return original!
+  return joinEditorialTitle(headline,deck)
+}
+export function editorialTitleError(headline:string,deck:string,original?:string):string|null {
+  if(!headline.trim())return '제목을 입력해주세요.'
+  if(original&&editorialTitleOnSave(headline,deck,original)===original)return null
+  if(headline.trim().length>HEADLINE_LIMIT)return '제목을 64자 이내로 줄이고 나머지는 부제목에 입력해주세요.'
+  if(deck.trim().length>DECK_LIMIT)return '부제목을 160자 이내로 줄여주세요. 자세한 정보는 본문에 남겨주세요.'
+  if(/—|\s+–\s+/.test(headline))return '제목의 대시(—) 뒤 내용을 부제목으로 옮겨주세요.'
+  return null
+}
+export function editorialDeckPreview(deck:string):{summary:string; remainder:string} {
+  if(deck.length<=DECK_LIMIT)return {summary:deck,remainder:''}
+  const candidates=[...deck.matchAll(/(?:[;；]|,|[.!?])\s+|\s+[—–·]\s+/g)].filter(m=>m.index!==undefined&&m.index>=50&&m.index<=DECK_LIMIT)
+  const boundary=candidates[candidates.length-1]
+  if(boundary?.index!==undefined){
+    const end=boundary.index+boundary[0].length
+    return {summary:deck.slice(0,end).trim(),remainder:deck.slice(end).trim()}
+  }
+  // No natural break: show the complete subtitle rather than hide information.
+  return {summary:deck,remainder:''}
 }
 
 export type ArticleSection={id:string;title:string;level:number}

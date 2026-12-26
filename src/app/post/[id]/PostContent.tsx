@@ -6,7 +6,7 @@ import { useState, useEffect, useMemo } from 'react'
 import { useParams, useRouter } from 'next/navigation'
 import { createClient } from '@/lib/supabase-client'
 import { classifyEdition, editionHref, EDITION_LABELS, CATEGORY_LABELS, compactHeadline, articleMatches, type Edition } from '@/lib/editions'
-import { splitEditorialHeadline, renderEditorialBody, stripLeadingThumbnailImage } from '@/lib/article-presentation'
+import { splitEditorialHeadline, editorialDeckPreview, renderEditorialBody, stripLeadingThumbnailImage } from '@/lib/article-presentation'
 import { editorialThumbnail } from '@/lib/editorial-thumbnail'
 import { boardHref, communityTitle, communityCategory, communityPostCategory, relativeDate } from '@/lib/community'
 
@@ -217,6 +217,7 @@ export default function PostContent({ initialPost }: { initialPost?: any }) {
   const isPromotion=!isMagazine&&displayCategory==='promo'
   const categoryLabel=isMagazine?(CATEGORY_LABELS[post.category]||post.category):(communityCategory(displayCategory).key==='all'?(CATEGORY_LABELS[displayCategory]||displayCategory):communityCategory(displayCategory).label)
   const primary=isMagazine?splitEditorialHeadline(post.title):{headline:communityTitle(post.title),deck:''}
+  const deck=editorialDeckPreview(primary.deck)
   const date=new Intl.DateTimeFormat('ko-KR',{year:'numeric',month:'long',day:'numeric',timeZone:'America/New_York'}).format(new Date(post.created_at))
   const expert=post.category==='finance'?{href:'/mortgage',label:'주택융자 전문가'}:post.category==='legal'?{href:'/lawyers',label:'부동산 변호사'}:['construction','living'].includes(post.category)?{href:'/builders',label:'건축·인테리어 전문가'}:{href:'/realtors',label:'부동산 전문가'}
   const commentLabel=!isMagazine&&post.category==='qna'?'답변':'댓글'
@@ -232,7 +233,8 @@ export default function PostContent({ initialPost }: { initialPost?: any }) {
           <header className="article-heading">
             <div className="article-kicker"><span className={classified==='ny'?'ny':classified==='nj'?'nj':''}>{!isMagazine&&classified==='unknown'?'지역 미분류':EDITION_LABELS[edition]}</span><span>·</span><Link className={isPromotion?'promo-label':undefined} href={backLink}>{categoryLabel}</Link></div>
             <h1>{primary.headline}</h1>
-            {primary.deck&&<p className="article-deck">{primary.deck}</p>}
+            {deck.summary&&<p className="article-deck">{deck.summary}</p>}
+            {deck.remainder&&<details className="article-deck-more"><summary>부제목 전체 보기</summary><p>{deck.remainder}</p></details>}
             <div className="article-byline">
               <div className="article-author">
                 {isMagazine&&author==='이동네'?<img src="/logo.svg" width="65" height="27" alt="이동네"/>:<span className="article-avatar">{authorAvatar}</span>}
@@ -251,7 +253,7 @@ export default function PostContent({ initialPost }: { initialPost?: any }) {
             <div><button type="submit" disabled={reportSending} className="community-primary">{reportSending?'접수 중...':'신고 접수'}</button> <button type="button" className="community-outline" onClick={()=>setReportOpen(false)}>취소</button></div></form>}
           {reportMessage&&<p role="status" className="community-policy-note">{reportMessage}</p>}
           {isPromotion&&<div className="community-policy-note"><strong>업체홍보</strong><p>회원이 작성한 광고성 글입니다. 이동네가 업체를 인증하거나 추천한 것이 아닙니다. <Link href="/community-guidelines">운영정책</Link></p></div>}
-          <div className="article-share-row"><ShareTools id={postId} title={post.title}/></div>
+          <div className="article-share-row"><ShareTools id={postId} title={primary.headline}/></div>
           {isMagazine&&heroThumbnail&&<OptimizedHero src={heroThumbnail} alt={primary.headline}/>}
           {isMagazine&&parsed.sections.length>1&&<details className="article-mobile-toc"><summary>기사 목차</summary><div>{parsed.sections.filter(s=>s.level<=3).map(s=><a key={s.id} href={`#${s.id}`}>{s.title}</a>)}</div></details>}
           {isMagazine?<div className="article-prose" dangerouslySetInnerHTML={{__html:parsed.html}}/>:<div className="article-prose community-post-body"><p>{post.content}</p>{post.image_url&&<figure><img src={post.image_url} alt="게시글 첨부 이미지" loading="lazy"/></figure>}</div>}
@@ -260,7 +262,7 @@ export default function PostContent({ initialPost }: { initialPost?: any }) {
           <div className="article-engagement">
             <button type="button" onClick={handleLike} disabled={likeLoading||!authReady} aria-pressed={liked} className={`article-engagement-button ${liked?'liked':''}`}><Heart filled={liked}/> 좋아요 {likeCount===null?'':likeCount}</button>
             <a href="#article-comments" className="article-engagement-button"><Bubble/> {commentLabel} {(commentsLoading||commentsError)?'':comments.length}</a>
-            <ShareTools id={postId} title={post.title}/>
+            <ShareTools id={postId} title={primary.headline}/>
           </div>
         </article>
 

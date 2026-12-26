@@ -8,7 +8,7 @@ import { createClient } from '@/lib/supabase-client'
 import { uploadImage } from '@/lib/upload'
 import { useAdminRegion } from '@/context/AdminRegionContext'
 import { CATEGORY_LABELS, classifyEdition, EDITION_LABELS } from '@/lib/editions'
-import { splitEditorialHeadline } from '@/lib/article-presentation'
+import { splitEditorialHeadline, editorialTitleOnSave, editorialTitleError, HEADLINE_LIMIT, DECK_LIMIT } from '@/lib/article-presentation'
 import { editorialThumbnail } from '@/lib/editorial-thumbnail'
 import AdminIcon from '@/components/admin/AdminIcon'
 
@@ -146,7 +146,10 @@ function MagazinePageContent() {
 function MagazineEditor({ supabase, editingPost, onPublish }: { supabase: any; editingPost?: any; onPublish: () => void }) {
   const [type, setType] = useState<'magazine' | 'notice'>(editingPost?.type || 'magazine')
   const [category, setCategory] = useState(editingPost?.category || MAGAZINE_CATEGORIES[0].key)
-  const [title, setTitle] = useState<string>(editingPost?.title || '')
+  const originalTitle=editingPost?.title || ''
+  const initialTitle=editingPost?.type==='magazine'?splitEditorialHeadline(originalTitle):{headline:originalTitle,deck:''}
+  const [title, setTitle] = useState<string>(initialTitle.headline)
+  const [deck, setDeck] = useState<string>(initialTitle.deck)
   const [content, setContent] = useState<string>(editingPost?.content || '')
   const [thumbnail, setThumbnail] = useState(editingPost?.thumbnail || '')
   const [tags, setTags] = useState<string>(editingPost?.tags?.join(', ') || '')
@@ -190,6 +193,8 @@ function MagazineEditor({ supabase, editingPost, onPublish }: { supabase: any; e
       return
     }
 
+    const titleError=type==='magazine'?editorialTitleError(title,deck,originalTitle):null
+    if(titleError){alert(titleError);return}
     setPublishing(true)
     const { data: { user } } = await supabase.auth.getUser()
     if (!user) { alert('로그인 필요'); setPublishing(false); return }
@@ -199,7 +204,7 @@ function MagazineEditor({ supabase, editingPost, onPublish }: { supabase: any; e
     const postData = {
       type,
       category: type === 'notice' ? 'topic' : category,
-      title: title.trim(),
+      title: type==='magazine'?editorialTitleOnSave(title,deck,originalTitle):title.trim(),
       content: content.trim(),
       thumbnail: thumbnail || null,
       tags: tagArray.length > 0 ? tagArray : null,
@@ -303,10 +308,16 @@ function MagazineEditor({ supabase, editingPost, onPublish }: { supabase: any; e
           type="text"
           value={title}
           onChange={e => setTitle(e.target.value)}
-          placeholder="매거진 제목을 입력하세요"
+          placeholder="핵심 내용을 담은 짧은 제목"
           className="w-full px-4 py-2.5 border border-border rounded-lg text-sm focus:outline-none focus:border-black"
         />
       </div>
+
+      {type==='magazine'&&<div>
+        <label htmlFor="magazine-deck" className="block text-sm font-medium mb-1.5">부제목 <span className="text-muted font-normal">(선택)</span></label>
+        <textarea id="magazine-deck" value={deck} onChange={e=>setDeck(e.target.value)} rows={2} placeholder="지역, 핵심 수치 또는 기사에서 다루는 내용" className="w-full px-4 py-2.5 border border-border rounded-lg text-sm focus:outline-none focus:border-black"/>
+        <p className="text-xs text-muted mt-1">제목 {title.length}/{HEADLINE_LIMIT}자 · 부제목 {deck.length}/{DECK_LIMIT}자 권장. 기존 제목은 수정하지 않으면 그대로 보존됩니다.</p>
+      </div>}
 
       {/* 본문 에디터 */}
       <div>
