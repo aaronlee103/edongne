@@ -1,20 +1,14 @@
-import { cookies } from 'next/headers'
-import { createServerSupabase } from '@/lib/supabase-server'
-import { DEFAULT_REGION, REGION_COOKIE } from '@/lib/regions'
+import { publicClient, publicMagazineQuery, latestPublicMagazine, latestPublicQuestions, activePublicSponsors } from '@/lib/public-magazine'
 import { parseEdition, stripMarkdown, articleMatches, classifyEdition, CATEGORY_LABELS, questionMatches, TOWNS } from '@/lib/editions'
 import type { Metadata } from 'next'
 import HomeContent, { type MagazinePost, type QuestionPost, type SponsoredBusiness } from './HomeContent'
 
 export const revalidate = 60
-const POST_SELECT = 'id, title, thumbnail, category, content:excerpt, created_at'
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || 'https://www.edongne.com'
 type Params = Record<string, string | string[] | undefined>
 function param(params: Params, key: string): string {
   const v = params[key]
   return typeof v === 'string' ? v : ''
-}
-function regionFilter(region: string) {
-  return region === DEFAULT_REGION ? 'region.eq.ny,region.eq.all,region.is.null' : `region.eq.${region},region.eq.all`
 }
 export function generateMetadata({ searchParams }: { searchParams: Params }): Metadata {
   const edition = parseEdition(param(searchParams, 'edition'))
@@ -27,85 +21,75 @@ export function generateMetadata({ searchParams }: { searchParams: Params }): Me
   }
 }
 export default async function Home({ searchParams }: { searchParams: Params }) {
-  const region = cookies().get(REGION_COOKIE)?.value || DEFAULT_REGION
   const edition = parseEdition(param(searchParams, 'edition'))
   const search = param(searchParams, 'search').trim().slice(0, 100)
   const town = param(searchParams, 'town').slice(0, 60)
   const section = param(searchParams, 'section')
   const requestedCategory = param(searchParams, 'category')
   const category = Object.prototype.hasOwnProperty.call(CATEGORY_LABELS, requestedCategory) ? requestedCategory : 'all'
-  const supabase = createServerSupabase()
-  const base = () => supabase.from('posts').select(POST_SELECT)
-    .eq('type', 'magazine').or('published.is.null,published.eq.true')
-    .or(regionFilter(region)).order('created_at', { ascending: false })
-  // Avoid modifying the old DB region field. Classify existing articles on
-  // the server from public titles; keep cross-state/generic articles available.
-  let query = base()
-  if (!search && category !== 'all') {
-    query = category === 'homecare' ? query.in('category', ['living', 'construction']) : query.eq('category', category)
-  }
-  let posts: MagazinePost[] = []
-  let failed = false
-  // Preserve existing title and body search without constructing a raw
-  // PostgREST filter from user input. Two parameterized ilike queries merge.
+  const showHome = !search && !town && !section && category === 'all'
   const needle = search || town
-  if (needle) {
+  // The town-directory page has no article feed, so skip database access.
+  if (section === 'town' && !town && !search) {
+    return <HomeContent posts={[]} allPosts={[]} questions={[]} sponsors={[]} edition={edition}
+      category={category} search={search} town={town} section={section} failed={false} />
+  }
+
+  async function loadArticles(): Promise<{ posts: MagazinePost[]; failed: boolean }> {
+    if (!needle) {
+      try {
+        const posts = await latestPublicMagazine(category, edition === 'all' ? 120 : 300)
+        return {posts, failed: false}
+      } catch {
+        return {posts: [], failed: true}
+      }
+    }
+    // Search remains fresh and is not stored in a shared cache. Keep existing
+    // title and body search with parameterized PostgREST queries.
+    const client = publicClient()
     const translated = !search && town ? [...TOWNS.ny, ...TOWNS.nj].find(t => t.ko === town || t.en === town) : undefined
     const terms = translated ? [translated.ko, translated.en] : [needle]
     const results = await Promise.all(terms.flatMap(term => {
       const escaped = term.replace(/[\\%_]/g, '\\$&')
       return [
-        base().ilike('title', `%${escaped}%`).limit(150),
-        base().ilike('content', `%${escaped}%`).limit(150),
+        publicMagazineQuery(client).ilike('title', `%${escaped}%`).limit(150),
+        publicMagazineQuery(client).ilike('content', `%${escaped}%`).limit(150),
       ]
     }))
-    failed = results.every(r => !!r.error)
-    posts = [...new Map(results.flatMap(r => r.data || []).map(p => [p.id, p])).values()]
-      .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at)) as MagazinePost[]
-  } else {
-    const result = await query.limit(edition === 'all' ? 120 : 300)
-    failed = !!result.error
-    posts = (result.data || []) as MagazinePost[]
+    const posts = [...new Map(results.flatMap(r => r.data || []).map(p => [p.id, p])).values()]
+      .sort((a,b) => Date.parse(b.created_at) - Date.parse(a.created_at)) as MagazinePost[]
+    return {posts, failed: results.every(r => !!r.error)}
   }
-  const showHome = !search && !town && !section && category === 'all'
-  // Start with actual community posts instead of artificial questions, ranks
-  // or comment counts. A failed/empty query is handled by an honest CTA.
-  const community = showHome ? await supabase.from('posts')
-    .select('id,title,category,created_at')
-    .eq('type', 'community').eq('category', 'qna')
-    .or('published.is.null,published.eq.true').or(regionFilter(region))
-    .order('created_at', {ascending: false}).limit(40) : { data: [] }
-  let sponsors: SponsoredBusiness[] = []
-  if (showHome) {
-    const { data: placements } = await supabase.from('ad_placements')
-      .select('business_id,start_date,end_date,priority,image_url')
-      .eq('placement','homepage_banner').eq('active', true)
-      .order('priority',{ascending:false}).limit(30)
+
+  async function loadSponsors(): Promise<SponsoredBusiness[]> {
+    if (!showHome) return []
     const today = new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date())
-    const active = (placements || []).filter(p => (!p.start_date || p.start_date.slice(0,10) <= today) && (!p.end_date || p.end_date.slice(0,10) >= today))
-    if (active.length) {
-      const { data: companies } = await supabase.from('businesses')
-        .select('id,kor_name,eng_name,region,type,area,status,published')
-        .in('id', [...new Set(active.map(p => p.business_id))])
-        .or('status.is.null,status.eq.active').or('published.is.null,published.eq.true')
-      const ordered = [...new Map(active.map(p=>[p.business_id,p])).values()]
-      sponsors = ordered.flatMap(p=>{
-        const b = companies?.find(c=>c.id===p.business_id)
-        return b && ['NY','NJ'].includes(String(b.region).toUpperCase()) && (edition==='all'||String(b.region).toLowerCase()===edition)
-          ? [{id:b.id,name:b.kor_name||b.eng_name||'등록 업체',region:String(b.region),type:b.type,area:b.area,image:p.image_url}]
-          : []
-      }).slice(0,3)
-    }
+    const sponsors = await activePublicSponsors(today)
+    return sponsors.filter(s=>edition==='all'||s.region.toLowerCase()===edition).slice(0,3)
   }
-  const questions = ((community.data || []) as QuestionPost[])
-    .filter(p => questionMatches(p, edition)).slice(0, 3)
+  // Independent panels are fetched concurrently instead of waiting for each
+  // other. Public article, question and ad reads have short cache lifetimes.
+  const [articleResult, community, sponsors] = await Promise.all([
+    loadArticles(),
+    showHome ? latestPublicQuestions().catch(() => []) : Promise.resolve([]),
+    loadSponsors().catch(() => []),
+  ])
+  let { posts } = articleResult
+  const failed = articleResult.failed
+  const questions = (community as QuestionPost[]).filter(p => questionMatches(p, edition)).slice(0, 3)
   if (category !== 'all' && needle) posts = posts.filter(p => category === 'homecare' ? ['living','construction'].includes(p.category) : p.category === category)
-  const raw = posts.map(p => ({ ...p, content: stripMarkdown(p.content || '').slice(0, 210) }))
+  const raw: MagazinePost[] = posts.map(p => ({ ...p, content: stripMarkdown(p.content || '').slice(0, 210) }))
   const filtered = raw.filter(p => articleMatches(p, edition))
   // On a regional homepage, locally identified news should come first.
   const ordered = edition !== 'all' && showHome
     ? [...filtered.filter(p => classifyEdition(p) === edition), ...filtered.filter(p => classifyEdition(p) !== edition)]
     : filtered
+  // Only the feature uses a summary; do not serialize 120–300 unused
+  // descriptions to the browser when it displays just cards.
+  const feature = showHome ? (edition==='all'
+    ? ordered.find(p=>p.category==='editor')||ordered[0]
+    : ordered.find(p=>classifyEdition(p)===edition&&p.category==='editor')||ordered.find(p=>classifyEdition(p)===edition)||ordered[0]) : undefined
+  for (const p of raw) if (p.id !== feature?.id) delete p.content
   return <HomeContent posts={ordered} allPosts={raw} questions={questions} sponsors={sponsors} edition={edition}
     category={category} search={search} town={town} section={section} failed={failed} />
 }

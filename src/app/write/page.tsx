@@ -7,8 +7,8 @@ import Image from 'next/image'
 import { createClient } from '@/lib/supabase-client'
 import { uploadImage } from '@/lib/upload'
 import { useRegion } from '@/context/RegionContext'
-import { type Edition, parseEdition, editionHref, EDITION_LABELS } from '@/lib/editions'
-import { COMMUNITY_WRITE_CATEGORIES, boardHref, communityCategory } from '@/lib/community'
+import { type Edition, parseEdition, editionHref } from '@/lib/editions'
+import { COMMUNITY_WRITE_CATEGORIES, boardHref, communityCategory, communityStoredCategory, communityStoredTitle } from '@/lib/community'
 
 const MAX_FILE_SIZE = 2 * 1024 * 1024 // 2MB
 
@@ -21,6 +21,7 @@ export default function WritePage() {
   const [category, setCategory] = useState('free')
   const [title, setTitle] = useState('')
   const [content, setContent] = useState('')
+  const [agreed, setAgreed] = useState(false)
   const [loading, setLoading] = useState(false)
   const [user, setUser] = useState<any>(null)
   const [authReady, setAuthReady] = useState(false)
@@ -72,7 +73,7 @@ export default function WritePage() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!user) return router.push('/auth?next='+encodeURIComponent(window.location.pathname+window.location.search))
-    if (!title.trim() || !content.trim() || loading) return
+    if (!title.trim() || !content.trim() || loading || !agreed) return
 
     setLoading(true)
 
@@ -91,8 +92,8 @@ export default function WritePage() {
     const insertData: any = {
       user_id: user.id,
       type: 'community',
-      category,
-      title: edition === 'all' ? title.trim() : `[${EDITION_LABELS[edition]}] ${title.trim().replace(/^\s*\[(?:뉴욕|뉴저지)\]\s*/, '')}`,
+      category: communityStoredCategory(category),
+      title: communityStoredTitle(title, category, edition),
       content: content.trim(),
       region: regionCode,
     }
@@ -147,7 +148,7 @@ export default function WritePage() {
             value={title}
             onChange={(e) => setTitle(e.target.value)}
             placeholder={category==='qna'?'이웃에게 무엇이 궁금한가요?':'제목을 입력하세요'}
-            maxLength={edition === 'all' ? 200 : 192}
+            maxLength={category === 'promo' ? 182 : edition === 'all' ? 200 : 192}
             className="community-input community-title-input"
             required
           />
@@ -205,10 +206,15 @@ export default function WritePage() {
           />
         </div>
 
+        <div className="community-policy-note">
+          <strong>{category === 'promo' ? '업체홍보 작성 안내' : '게시글 작성 안내'}</strong>
+          <p>{category === 'promo' ? '업체명, 서비스 내용, 문의 방법을 명확하게 적어 주세요. 허위 후기, 중복 홍보나 개인정보 요구는 허용되지 않습니다.' : '일반 정보와 경험은 자유롭게 나눌 수 있어요. 업체 또는 유료 서비스 홍보는 업체홍보 게시판에 올려주세요.'} <Link href="/community-guidelines" target="_blank" rel="noopener noreferrer">운영정책 보기</Link></p>
+          <label className="community-policy-check"><input type="checkbox" required checked={agreed} onChange={e=>setAgreed(e.target.checked)}/>운영정책을 확인했으며 이에 맞게 작성합니다.</label>
+        </div>
         <div className="community-write-actions">
           <button
             type="submit"
-            disabled={loading || !title.trim() || !content.trim()}
+            disabled={loading || !title.trim() || !content.trim() || !agreed}
             className="community-primary"
           >
             {uploadingImage ? '이미지 업로드 중...' : loading ? '게시 중...' : '게시하기'}

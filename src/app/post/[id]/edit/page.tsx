@@ -6,13 +6,7 @@ import Image from 'next/image'
 import { createClient } from '@/lib/supabase-client'
 import { uploadImage } from '@/lib/upload'
 
-const COMMUNITY_CATEGORIES = [
-  { key: 'free', label: '자유' },
-  { key: 'qna', label: '질문답변' },
-  { key: 'info', label: '정보' },
-  { key: 'buysell', label: '사고팔고' },
-  { key: 'housing', label: '렌트/룸메' },
-]
+import { COMMUNITY_WRITE_CATEGORIES as COMMUNITY_CATEGORIES, communityPostCategory, communityStoredCategory, communityStoredTitle, communityTitleEdition } from '@/lib/community'
 
 const MAGAZINE_CATEGORIES = [
   { key: 'editor', label: '에디터 추천' },
@@ -91,7 +85,7 @@ export default function EditPostPage() {
     }
 
     setPostType(post.type || 'community')
-    setCategory(post.category)
+    setCategory(post.type === 'community' ? communityPostCategory(post) : post.category)
     setTitle(post.title)
     setContent(post.content)
     setThumbnail(post.thumbnail || '')
@@ -140,7 +134,7 @@ export default function EditPostPage() {
     e.preventDefault()
     setSaving(true)
 
-    const updateData: any = { category, title, content, published }
+    const updateData: any = { category: isMagazine ? category : communityStoredCategory(category), title: isMagazine ? title : communityStoredTitle(title, category, communityTitleEdition(title)), content, published }
 
     if (isMagazine) {
       updateData.thumbnail = thumbnail || null

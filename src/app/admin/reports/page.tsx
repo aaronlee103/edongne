@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, useEffect } from 'react'
+import Link from 'next/link'
 import { createClient } from '@/lib/supabase-client'
 
 export default function AdminReportsPage() {
@@ -49,8 +50,8 @@ export default function AdminReportsPage() {
               <tr><td colSpan={5} className="px-4 py-8 text-center text-muted">신고 내역이 없습니다</td></tr>
             ) : reports.map((r) => (
               <tr key={r.id} className="border-b border-border last:border-0 hover:bg-gray-50">
-                <td className="px-4 py-2.5 text-xs">{r.target_type}</td>
-                <td className="px-4 py-2.5 truncate max-w-[200px]">{r.reason}</td>
+                <td className="px-4 py-2.5 text-xs">{r.target_type==='post'?<Link href={`/post/${r.target_id}`} className="underline" target="_blank" rel="noopener noreferrer">게시글 보기</Link>:r.target_type}</td>
+                <td className="px-4 py-2.5 max-w-[360px] whitespace-pre-wrap break-words">{r.reason}</td>
                 <td className="px-4 py-2.5">
                   <span className={`text-xs px-2 py-0.5 rounded-full ${
                     r.status === 'pending' ? 'bg-yellow-100 text-yellow-700' :
