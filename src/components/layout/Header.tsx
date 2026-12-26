@@ -70,7 +70,7 @@ export default function Header() {
       <Link href={editionHref('/',edition,{category:'editor'})}>에디터 픽</Link><Link href={editionHref('/',edition,{category:'neighborhood'})}>이동네어때</Link>
       <Link href={editionHref('/',edition,{category:'living'})}>생활정보</Link><Link href={editionHref('/',edition,{category:'construction'})}>건축·인테리어</Link>
       <Link href={editionHref('/mortgage',edition)}>융자 업체</Link><Link href={editionHref('/lawyers',edition)}>변호사</Link><Link href={editionHref('/builders',edition)}>건축 업체</Link><Link href={editionHref('/movers',edition)}>이사</Link>
-      <Link href="/listings">매물</Link><Link href="/business-register">업체 등록</Link>{user&&<Link href={editionHref('/write',edition)}>글쓰기</Link>}
+      <Link href="/listings">매물</Link><Link href="/business-register">업체 등록 문의</Link>{user&&<Link href={editionHref('/write',edition)}>글쓰기</Link>}
     </nav>}
     {searchOpen&&<form className="mag-wrap mag-searchbar" onSubmit={submitSearch}><input type="search" value={search} onChange={e=>setSearch(e.target.value)} aria-label="검색어" placeholder="동네, 시세, 부동산 정보를 검색하세요" autoFocus/><button className="mag-solid" type="submit">검색</button><button type="button" onClick={()=>setSearchOpen(false)}>닫기</button></form>}
   </header>

@@ -34,25 +34,26 @@ export default function Footer() {
   }
 
   return (
-    <footer className="border-t border-border mt-16">
+    <footer className="site-footer border-t border-border mt-12">
       {/* 뉴스레터 */}
-      <div id="newsletter" className="bg-gray-50 border-b border-border">
-        <div className="max-w-6xl mx-auto px-4 py-8 text-center">
-          <h3 className="font-bold text-lg mb-1">이동네 뉴스레터</h3>
-          <p className="text-sm text-muted mb-4">매주 뉴욕·뉴저지 한인 부동산 & 생활정보를 보내드립니다</p>
-          <form onSubmit={handleSubscribe} className="flex items-center justify-center gap-2 max-w-sm sm:max-w-md mx-auto px-2">
+      <div id="newsletter" className="footer-newsletter border-b border-border">
+        <div className="mag-wrap footer-newsletter-inner">
+          <div className="footer-newsletter-copy"><h3 className="font-bold text-lg mb-1">이동네 뉴스레터</h3>
+          <p className="text-sm text-muted mb-4">뉴욕·뉴저지 부동산과 동네 정보를 이메일로 받아보세요.</p></div>
+          <form onSubmit={handleSubscribe} className="footer-subscribe flex items-center justify-center gap-2">
             <input
               type="email"
+              aria-label="뉴스레터 이메일 주소"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="이메일 주소"
               required
-              className="flex-1 px-4 py-2 border border-border rounded-full text-sm focus:outline-none focus:border-black"
+              className="min-w-0 flex-1 px-4 py-2 border border-border rounded text-sm focus:outline-none focus:border-black"
             />
             <button
               type="submit"
               disabled={submitting}
-              className="bg-black text-white text-sm px-5 py-2 rounded-full hover:bg-gray-800 transition-colors disabled:opacity-50 shrink-0"
+              className="bg-black text-white text-sm px-5 py-2 rounded hover:bg-gray-800 transition-colors disabled:opacity-50 shrink-0"
             >
               {submitting ? '...' : '구독'}
             </button>
@@ -61,8 +62,8 @@ export default function Footer() {
         </div>
       </div>
 
-      <div className="max-w-6xl mx-auto px-4 py-10">
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-8 text-sm">
+      <div className="mag-wrap footer-links">
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-8 text-sm footer-columns">
           <div>
             <h4 className="font-semibold mb-3">이동네</h4>
             <p className="text-muted leading-relaxed">
@@ -90,7 +91,7 @@ export default function Footer() {
             <ul className="space-y-1.5 text-muted">
               <li><Link href="/realestate/nj" className="hover:text-primary">뉴저지 부동산 가이드</Link></li>
               <li><Link href="/realestate/ny" className="hover:text-primary">뉴욕 부동산 가이드</Link></li>
-              <li><Link href="/board" className="hover:text-primary">자유게시판</Link></li>
+              <li><Link href="/board" className="hover:text-primary">커뮤니티</Link></li>
               <li><Link href="/board?cat=qna" className="hover:text-primary">질문답변</Link></li>
             </ul>
           </div>
@@ -107,8 +108,8 @@ export default function Footer() {
           <div>
             <h4 className="font-semibold mb-3">서비스</h4>
             <ul className="space-y-1.5 text-muted">
-              <li><Link href="/business-register" className="hover:text-primary">업체 등록</Link></li>
-              <li><Link href="/pricing" className="hover:text-primary">광고 요금</Link></li>
+              <li><Link href="/business-register" className="hover:text-primary">업체 등록 문의</Link></li>
+              <li><Link href="/pricing" className="hover:text-primary">광고 문의</Link></li>
               <li><Link href="/contact" className="hover:text-primary">문의하기</Link></li>
               <li><Link href="/about" className="hover:text-primary">이동네 소개</Link></li>
               <li><Link href="/community-guidelines" className="hover:text-primary">커뮤니티 운영정책</Link></li>

@@ -202,12 +202,12 @@ export default function NewListingPage() {
         <div className="text-5xl mb-4">🏠</div>
         <h1 className="text-xl font-bold mb-3">매물 등록은 프리미엄 회원 전용입니다</h1>
         <p className="text-gray-500 mb-6">
-          프리미엄 플랜($29/월)부터 매물을 직접 등록하고<br />
-          이동네 커뮤니티에 노출할 수 있습니다.
+          매물 등록 권한이 있는 전문가가 매물을 직접 등록할 수 있습니다.<br />
+          등록 및 이용 방법은 이메일로 상담해 주세요.
         </p>
         <div className="flex gap-3 justify-center">
           <Link href="/pricing" className="bg-black text-white px-6 py-2.5 rounded-lg text-sm hover:bg-gray-800">
-            요금제 보기
+            이용 문의
           </Link>
           <Link href="/listings" className="border px-6 py-2.5 rounded-lg text-sm hover:bg-gray-50">
             돌아가기
@@ -229,7 +229,7 @@ export default function NewListingPage() {
         </p>
         <div className="flex gap-3 justify-center">
           <Link href="/pricing" className="bg-black text-white px-6 py-2.5 rounded-lg text-sm hover:bg-gray-800">
-            플랜 업그레이드
+            이용 변경 문의
           </Link>
           <Link href="/listings" className="border px-6 py-2.5 rounded-lg text-sm hover:bg-gray-50">
             내 매물 관리
@@ -240,7 +240,7 @@ export default function NewListingPage() {
   }
 
   return (
-    <div className="max-w-2xl mx-auto px-4 py-8">
+    <div className="mag-wrap service-page service-narrow editor-page">
       <h1 className="text-2xl font-bold mb-1">매물 등록</h1>
       <p className="text-sm text-gray-500 mb-6">
         등록 가능: {remaining}개 남음 (최대 {limits.maxListings}개) · 사진 매물당 {limits.maxPhotos}장

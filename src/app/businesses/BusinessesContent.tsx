@@ -1,250 +1,102 @@
-'use client';
+'use client'
 
-import { useEffect, useState, useMemo } from 'react';
-import Image from 'next/image';
-import { useSearchParams } from 'next/navigation';
-import { createClient } from '@/lib/supabase-client';
-import Link from 'next/link';
+import { useEffect, useMemo, useState } from 'react'
+import Image from 'next/image'
+import Link from 'next/link'
+import { useSearchParams } from 'next/navigation'
+import { createClient } from '@/lib/supabase-client'
+import { advertisingMailto } from '@/lib/advertising'
+import ServiceHeader from '@/components/layout/ServiceHeader'
 
-const DESKTOP_PER_PAGE = 30;
-const MOBILE_PER_PAGE = 15;
+const categories = [
+  { value: 'all', name: '전체', title: '전문가 찾기', path: '/businesses' },
+  { value: 'realtor', name: '부동산', title: '부동산 에이전트', path: '/realtors' },
+  { value: 'builder', name: '건축·인테리어', title: '건축·인테리어 전문가', path: '/builders' },
+  { value: 'lawyer', name: '변호사', title: '변호사', path: '/lawyers' },
+  { value: 'mortgage', name: '주택융자', title: '주택융자 전문가', path: '/mortgage' },
+  { value: 'mover', name: '이사', title: '이사 업체', path: '/movers' },
+]
+const PAGE_SIZE = 18
+const regions = [{key:'all',name:'전체'}, {key:'NY',name:'뉴욕'}, {key:'NJ',name:'뉴저지'}]
 
-const CATEGORIES = [
-  { label: '전체', value: 'all' },
-  { label: '부동산', value: 'realtor' },
-  { label: '건축/인테리어', value: 'builder' },
-  { label: '법률', value: 'lawyer' },
-  { label: '융자', value: 'mortgage' },
-];
+type Business = {
+ id: string; kor_name: string; eng_name?: string; type: string; region: string; area?: string; specialty?: string;
+ hero_image?: string; phone1?: string; status?: string; reviews?: {score:number}[]
+}
 
-export default function BusinessesContent() {
-  const searchParams = useSearchParams();
-  const categoryParam = searchParams.get('category') || 'all';
-
-  const [businesses, setBusinesses] = useState<any[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [currentPage, setCurrentPage] = useState(1);
-  const [selectedCategory, setSelectedCategory] = useState(categoryParam);
-  const [selectedRegion, setSelectedRegion] = useState('전체');
-  const [selectedArea, setSelectedArea] = useState('전체');
-  const [searchQuery, setSearchQuery] = useState('');
-  const [isMobile, setIsMobile] = useState(false);
-
-  useEffect(() => {
-    const checkMobile = () => setIsMobile(window.innerWidth < 768);
-    checkMobile();
-    window.addEventListener('resize', checkMobile);
-    return () => window.removeEventListener('resize', checkMobile);
-  }, []);
-
-  useEffect(() => {
-    const fetchBusinesses = async () => {
-      setLoading(true);
-      const supabase = createClient();
-      let query = supabase.from('businesses').select('*, reviews(score)');
-      if (selectedCategory !== 'all') {
-        query = query.eq('type', selectedCategory);
-      }
-      const { data, error } = await query.order('sort_priority', { ascending: false }).order('created_at', { ascending: false });
-      if (!error && data) setBusinesses(data);
-      setLoading(false);
-    };
-    fetchBusinesses();
-  }, [selectedCategory]);
-
-  const areas = useMemo(() => {
-    if (selectedRegion === '전체') return [];
-    const regionCode = selectedRegion === '뉴욕' ? 'NY' : 'NJ';
-    const regionData = businesses.filter((b: any) => b.region === regionCode);
-    return [...new Set(regionData.map((b: any) => b.area).filter(Boolean))].sort();
-  }, [selectedRegion, businesses]);
+export default function BusinessesContent({initialCategory}: {initialCategory?: string}) {
+  const params = useSearchParams()
+  const requested = initialCategory || params.get('category') || 'all'
+  const category = categories.find(c => c.value === requested) || categories[0]
+  const edition = params.get('edition')?.toUpperCase()
+  const [region, setRegion] = useState(edition === 'NY' || edition === 'NJ' ? edition : 'all')
+  const [area, setArea] = useState('')
+  const [query, setQuery] = useState('')
+  const [items, setItems] = useState<Business[]>([])
+  const [loading, setLoading] = useState(true)
+  const [failed, setFailed] = useState(false)
+  const [page, setPage] = useState(1)
+  const [retry, setRetry] = useState(0)
 
   useEffect(() => {
-    setSelectedArea('전체');
-  }, [selectedRegion]);
+    setRegion(edition === 'NY' || edition === 'NJ' ? edition : 'all')
+    setArea(''); setPage(1)
+  }, [edition, category.value])
 
-  const filtered = businesses.filter((b: any) => {
-    if (selectedRegion !== '전체') {
-      const regionCode = selectedRegion === '뉴욕' ? 'NY' : 'NJ';
-      if (b.region !== regionCode) return false;
+  useEffect(() => {
+    let live = true
+    setLoading(true); setFailed(false); setItems([]); setPage(1)
+    async function load() {
+      try {
+        const supabase = createClient()
+        let req = supabase.from('businesses').select('id,kor_name,eng_name,type,region,area,specialty,hero_image,phone1,status,reviews(score)').in('region', ['NY','NJ'])
+        if(category.value !== 'all') req = req.eq('type', category.value)
+        const {data,error} = await req.order('sort_priority',{ascending:false}).order('created_at',{ascending:false})
+        if (!live) return
+        if(error) { setFailed(true); return }
+        setItems((data || []).filter(b => !b.status || b.status === 'active'))
+      } catch { if(live) setFailed(true) }
+      finally { if(live) setLoading(false) }
     }
-    if (selectedArea !== '전체' && b.area !== selectedArea) return false;
-    if (searchQuery) {
-      const q = searchQuery.toLowerCase();
-      const match =
-        b.kor_name?.toLowerCase().includes(q) ||
-        b.eng_name?.toLowerCase().includes(q) ||
-        b.area?.toLowerCase().includes(q) ||
-        b.specialty?.toLowerCase().includes(q);
-      if (!match) return false;
-    }
-    return true;
-  });
+    load()
+    return () => {live = false}
+  }, [category.value, retry])
 
-  const perPage = isMobile ? MOBILE_PER_PAGE : DESKTOP_PER_PAGE;
-  const totalPages = Math.ceil(filtered.length / perPage);
-  const paged = filtered.slice((currentPage - 1) * perPage, currentPage * perPage);
+  const regional = useMemo(() => items.filter(b => region === 'all' || b.region === region), [items,region])
+  const areas = useMemo(() => [...new Set(regional.map(b => b.area).filter((a): a is string => Boolean(a)))].sort(),[regional])
+  const filtered = regional.filter(b => (!area || b.area === area) && [b.kor_name,b.eng_name,b.specialty,b.area].some(v => v?.toLowerCase().includes(query.trim().toLowerCase()) || !query.trim()))
+  const totalPages = Math.ceil(filtered.length / PAGE_SIZE)
+  const current = Math.min(page, Math.max(1,totalPages))
+  const cards = filtered.slice((current-1)*PAGE_SIZE,current*PAGE_SIZE)
+  const regionQuery = region === 'all' ? '' : '?edition=' + region.toLowerCase()
 
-  const getAvgRating = (reviews: any[]) => {
-    if (!reviews || reviews.length === 0) return null;
-    const avg = reviews.reduce((sum: number, r: any) => sum + r.score, 0) / reviews.length;
-    return avg.toFixed(1);
-  };
-
-  if (loading) return <div className="text-center py-20 text-gray-400">로딩 중...</div>;
-
-  return (
-    <div className="max-w-7xl mx-auto px-4 py-10">
-      <h1 className="text-2xl font-bold mb-6">업체 디렉토리</h1>
-
-      <div className="flex flex-wrap gap-2 mb-4">
-        {CATEGORIES.map(cat => (
-          <button
-            key={cat.value}
-            onClick={() => { setSelectedCategory(cat.value); setCurrentPage(1); setSelectedRegion('전체'); }}
-            className={`px-4 py-2 rounded-full text-sm font-medium transition ${
-              selectedCategory === cat.value
-                ? 'bg-blue-600 text-white'
-                : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
-            }`}
-          >
-            {cat.label}
-          </button>
-        ))}
-      </div>
-
-      <div className="flex flex-wrap gap-2 mb-4">
-        {['전체', '뉴욕', '뉴저지'].map(region => (
-          <button
-            key={region}
-            onClick={() => { setSelectedRegion(region); setCurrentPage(1); }}
-            className={`px-4 py-2 rounded-full text-sm font-medium transition ${
-              selectedRegion === region
-                ? 'bg-indigo-600 text-white'
-                : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
-            }`}
-          >
-            {region}
-          </button>
-        ))}
-      </div>
-
-      {selectedRegion !== '전체' && areas.length > 0 && (
-        <div className="flex flex-wrap gap-2 mb-4">
-          <button
-            onClick={() => { setSelectedArea('전체'); setCurrentPage(1); }}
-            className={`px-3 py-1.5 rounded-full text-xs font-medium transition ${
-              selectedArea === '전체'
-                ? 'bg-green-600 text-white'
-                : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
-            }`}
-          >
-            전체
-          </button>
-          {areas.map((area: string) => (
-            <button
-              key={area}
-              onClick={() => { setSelectedArea(area); setCurrentPage(1); }}
-              className={`px-3 py-1.5 rounded-full text-xs font-medium transition ${
-                selectedArea === area
-                  ? 'bg-green-600 text-white'
-                  : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
-              }`}
-            >
-              {area}
-            </button>
-          ))}
-        </div>
-      )}
-
-      <div className="mb-6">
-        <input
-          type="text"
-          placeholder="이름, 지역, 전문분야 검색..."
-          value={searchQuery}
-          onChange={(e) => { setSearchQuery(e.target.value); setCurrentPage(1); }}
-          className="w-full md:w-80 px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-        />
-      </div>
-
-      <p className="text-sm text-gray-500 mb-4">총 {filtered.length}개 업체</p>
-
-      {paged.length === 0 ? (
-        <div className="text-center py-20 text-gray-400">가색 결과가 없습니다.</div>
-      ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {paged.map((biz: any) => {
-            const avg = getAvgRating(biz.reviews);
-            return (
-              <Link href={`/business/${biz.id}`} key={biz.id}>
-                <div className="border rounded-xl overflow-hidden hover:shadow-lg transition cursor-pointer bg-white">
-                  {biz.hero_image && (
-                    <div className="w-full h-48 overflow-hidden relative">
-                      <Image
-                        src={biz.hero_image}
-                        alt={biz.kor_name}
-                        fill
-                        sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
-                        className="w-full h-full object-cover"
-                      />
-                    </div>
-                  )}
-                  <div className="p-4">
-                    <h2 className="text-lg font-semibold truncate">{biz.kor_name}</h2>
-                    {biz.eng_name && (
-                      <p className="text-sm text-gray-500 truncate">{biz.eng_name}</p>
-                    )}
-                    <p className="text-sm text-gray-600 mt-1">
-                      {biz.region}{biz.area ? ` · ${biz.area}` : ''}
-                    </p>
-                    {biz.specialty && (
-                      <p className="text-sm text-blue-600 mt-1">{biz.specialty}</p>
-                    )}
-                    <div className="flex items-center justify-between mt-2">
-                      {avg && (
-                        <span className="text-sm text-yellow-500 font-medium">★ {avg}</span>
-                      )}
-                      {biz.phone1 && (
-                        <span className="text-sm text-gray-500">{biz.phone1}</span>
-                      )}
-                    </div>
-                  </div>
-                </div>
-              </Link>
-            );
-          })}
-        </div>
-      )}
-
-      {totalPages > 1 && (
-        <div className="flex justify-center items-center gap-2 mt-10">
-          <button
-            onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
-            disabled={currentPage === 1}
-            className="px-3 py-1 rounded bg-gray-200 disabled:opacity-50"
-          >
-            이전
-          </button>
-          <span className="text-sm text-gray-600">
-            {currentPage} / {totalPages}
-          </span>
-          <button
-            onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))}
-            disabled={currentPage === totalPages}
-            className="px-3 py-1 rounded bg-gray-200 disabled:opacity-50"
-          >
-            다음
-          </button>
-        </div>
-      )}
-
-      <div className="mt-10 text-center border-t pt-8">
-        <h3 className="font-bold text-lg mb-2">내 비즈니스를 등록하세요</h3>
-        <p className="text-sm text-gray-500 mb-4">이동네에 비즈니스를 등록하고 NY/NJ 한인 고객을 만나보세요.</p>
-        <Link href="/business-register" className="inline-block bg-black text-white text-sm px-6 py-2.5 rounded-lg hover:bg-gray-800">
-          무료 등록하기
-        </Link>
+  return <div className="mag-wrap service-page directory-page">
+    <ServiceHeader title={category.title} description="뉴욕·뉴저지에서 필요한 지역 전문가를 찾아보세요." category="전문가 찾기"
+      action={<a className="service-primary" href={advertisingMailto('전문가·업체 등록')}>전문가 등록 문의 ↗</a>}/>
+    <nav className="directory-nav" aria-label="전문가 분야">
+      {categories.map(c => <Link key={c.value} href={c.path+regionQuery} className={c.value===category.value?'active':''} aria-current={c.value===category.value?'page':undefined}>{c.name}</Link>)}
+    </nav>
+    <div className="directory-filter">
+      <div className="directory-regions" aria-label="지역 선택">{regions.map(r => <button type="button" key={r.key} aria-pressed={region===r.key} onClick={()=>{setRegion(r.key);setArea('');setPage(1)}}>{r.name}</button>)}</div>
+      <div className="directory-search">
+        <select aria-label="상세 지역" value={area} onChange={e=>{setArea(e.target.value);setPage(1)}}><option value="">모든 동네</option>{areas.map(a=><option key={a}>{a}</option>)}</select>
+        <input aria-label="전문가 검색" placeholder="이름, 지역, 전문 분야" value={query} onChange={e=>{setQuery(e.target.value);setPage(1)}}/>
       </div>
     </div>
-  );
+    {loading ? <p className="service-state" role="status">전문가 정보를 불러오는 중입니다.</p> : failed ?
+      <div className="service-state"><h2>정보를 불러오지 못했어요.</h2><p>잠시 후 다시 시도해 주세요.</p><button className="service-outline" onClick={()=>setRetry(n=>n+1)}>다시 시도</button></div>
+      : <>
+        <p className="directory-count">검색 결과 {filtered.length}개</p>
+        {cards.length===0 ? <div className="directory-empty"><div><h2>{items.length===0?'전문가 등록을 기다리고 있어요.':'조건에 맞는 전문가가 없어요.'}</h2><p>{items.length===0?'지역 전문가를 소개할 준비를 하고 있습니다. 궁금한 점은 동네 커뮤니티에도 물어보세요.':'다른 지역이나 검색어로 다시 찾아보세요.'}</p></div><div className="service-actions">{items.length===0?<Link className="service-primary" href={'/board?cat=qna'+(region==='all'?'':'&edition='+region.toLowerCase())}>동네에 질문하기</Link>:<button className="service-primary" onClick={()=>{setRegion('all');setArea('');setQuery('');setPage(1)}}>조건 초기화</button>}<Link className="service-outline" href="/pricing#business-profile">업체 등록 안내</Link></div></div> :
+        <div className="directory-grid">{cards.map(b=>{
+          const avg = b.reviews?.length ? (b.reviews.reduce((sum,r)=>sum+r.score,0)/b.reviews.length).toFixed(1):null
+          return <Link className="directory-card" href={'/business/'+b.id} key={b.id}>
+            {b.hero_image && <div className="directory-image"><Image src={b.hero_image} alt={b.kor_name} fill sizes="(max-width: 640px) 100vw, (max-width: 980px) 50vw, 33vw" className="object-cover"/></div>}
+            <div className="directory-card-copy"><small>{b.region==='NY'?'뉴욕':'뉴저지'}{b.area?' · '+b.area:''}{' · '}{categories.find(c=>c.value===b.type)?.name || '전문가'}</small><h2>{b.kor_name}</h2>{b.eng_name&&<p>{b.eng_name}</p>}{b.specialty&&<p className="directory-specialty">{b.specialty}</p>}<div className="directory-card-foot">{avg&&<span>★ {avg} ({b.reviews?.length})</span>}<span>프로필 보기 ↗</span></div></div>
+          </Link>
+        })}</div>}
+        {totalPages>1&&<div className="service-pagination"><button disabled={current<=1} onClick={()=>setPage(current-1)}>이전</button><span>{current} / {totalPages}</span><button disabled={current>=totalPages} onClick={()=>setPage(current+1)}>다음</button></div>}
+      </>}
+    <aside className="service-callout"><div><h2>당신의 비즈니스를 소개하세요.</h2><p>업체 등록과 지역 광고는 이메일로 상담해 드립니다.</p></div><a className="service-primary" href={advertisingMailto('전문가·업체 등록')}>등록 상담 ↗</a></aside>
+  </div>
 }

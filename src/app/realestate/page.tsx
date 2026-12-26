@@ -22,14 +22,14 @@ export const metadata: Metadata = {
 
 export default function RealEstateIndexPage() {
   return (
-    <article className="max-w-4xl mx-auto px-4 py-8 md:py-12">
+    <article className="mag-wrap service-page guide-page service-prose">
       <nav className="text-sm text-gray-500 mb-6">
-        <Link href="/" className="hover:text-[#FF6B35]">홈</Link>
+        <Link href="/" className="hover:text-[#bc361d]">홈</Link>
         {' › '}
         <span className="text-gray-900">부동산 가이드</span>
       </nav>
 
-      <header className="mb-10">
+      <header className="mb-10 guide-heading">
         <h1 className="text-3xl md:text-4xl font-bold text-gray-900 leading-tight mb-3">
           뉴욕·뉴저지 한인 부동산 가이드
         </h1>
@@ -41,24 +41,24 @@ export default function RealEstateIndexPage() {
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-12">
         <Link
           href="/realestate/nj"
-          className="block bg-white border-2 border-gray-200 hover:border-[#FF6B35] rounded-2xl p-6 transition"
+          className="block bg-white border-2 border-gray-200 hover:border-[#bc361d] rounded-2xl p-6 transition"
         >
           <h2 className="text-2xl font-bold text-gray-900 mb-2">뉴저지 부동산</h2>
           <p className="text-gray-600 mb-4">
             Bergen County · Palisades Park · Fort Lee · Englewood Cliffs · Tenafly 한인 동네와 학군, 매수 절차, 재산세까지.
           </p>
-          <span className="text-[#FF6B35] font-semibold">완벽 가이드 보기 →</span>
+          <span className="text-[#bc361d] font-semibold">지역 가이드 보기 →</span>
         </Link>
 
         <Link
           href="/realestate/ny"
-          className="block bg-white border-2 border-gray-200 hover:border-[#FF6B35] rounded-2xl p-6 transition"
+          className="block bg-white border-2 border-gray-200 hover:border-[#bc361d] rounded-2xl p-6 transition"
         >
           <h2 className="text-2xl font-bold text-gray-900 mb-2">뉴욕 부동산</h2>
           <p className="text-gray-600 mb-4">
             Flushing · Bayside · Great Neck · Manhasset 한인 인기 동네, Co-op vs Condo, 매수 절차, Mansion Tax까지.
           </p>
-          <span className="text-[#FF6B35] font-semibold">완벽 가이드 보기 →</span>
+          <span className="text-[#bc361d] font-semibold">지역 가이드 보기 →</span>
         </Link>
       </div>
 

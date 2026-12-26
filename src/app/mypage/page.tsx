@@ -174,7 +174,7 @@ export default function MyPage() {
 
   if (loading) {
     return (
-      <div className="max-w-3xl mx-auto px-4 py-8">
+      <div className="mag-wrap service-page service-narrow member-page">
         <p className="text-center text-muted py-12">불러오는 중...</p>
       </div>
     )
@@ -182,14 +182,14 @@ export default function MyPage() {
 
   if (!profile) {
     return (
-      <div className="max-w-3xl mx-auto px-4 py-8">
+      <div className="mag-wrap service-page service-narrow member-page">
         <p className="text-center text-muted py-12">프로필을 불러올 수 없습니다.</p>
       </div>
     )
   }
 
   return (
-    <div className="max-w-3xl mx-auto px-4 py-8">
+    <div className="mag-wrap service-page service-narrow member-page">
       {/* 프로필 */}
       <div className="flex items-center gap-4 mb-8 pb-6 border-b border-border">
         <div className="w-16 h-16 rounded-full bg-gray-100 flex items-center justify-center text-2xl">

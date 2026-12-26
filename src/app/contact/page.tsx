@@ -1,11 +1,14 @@
 'use client'
 
 import { useState } from 'react'
+import Link from 'next/link'
+import ServiceHeader from '@/components/layout/ServiceHeader'
+import { ADVERTISING_EMAIL, COMMERCIAL_TOPICS, advertisingMailto } from '@/lib/advertising'
 
 const TOPICS = [
   { value: '', label: '문의 주제를 선택해주세요' },
   { value: 'business_register', label: '업체 등록 관련' },
-  { value: 'plan_upgrade', label: '플랜 업그레이드 (Pro/Premium)' },
+  { value: 'plan_upgrade', label: '광고 및 이용 변경' },
   { value: 'advertising', label: '광고 및 마케팅' },
   { value: 'web_development', label: '웹사이트 제작' },
   { value: 'partnership', label: '제휴/협업 문의' },
@@ -27,11 +30,12 @@ export default function ContactPage() {
 
   const update = (key: string, value: string) => setForm(f => ({ ...f, [key]: value }))
 
+  const commercialTopic = COMMERCIAL_TOPICS[form.topic]
   const isValid = form.name.trim() && form.email.trim() && form.phone.trim() && form.topic && form.message.trim()
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
-    if (!isValid) return
+    if (!isValid || commercialTopic) return
 
     setSubmitting(true)
 
@@ -68,9 +72,12 @@ export default function ContactPage() {
   }
 
   return (
-    <div className="max-w-2xl mx-auto px-4 py-12">
-      <h1 className="text-2xl font-bold mb-2">문의하기</h1>
-      <p className="text-muted text-sm mb-8">업체 등록, 광고, 제휴 등 궁금한 점이 있으시면 문의해주세요.</p>
+    <div className="mag-wrap service-page service-narrow">
+      <ServiceHeader title="문의하기" description="이동네에 궁금한 점을 알려주세요." category="고객센터"/>
+      <div className="service-callout !mt-0 mb-6">
+        <div><h2>광고·업체 등록·제휴</h2><p>모든 광고 상담은 {ADVERTISING_EMAIL}에서 진행합니다.</p></div>
+        <Link className="service-primary" href="/pricing">광고 안내</Link>
+      </div>
 
       {/* 연락처 안내 */}
       <div className="bg-gray-50 border border-border rounded-xl p-5 mb-8">
@@ -89,7 +96,7 @@ export default function ContactPage() {
       </div>
 
       {/* 문의 폼 */}
-      <form onSubmit={handleSubmit} className="space-y-5">
+      <form onSubmit={handleSubmit} className="service-form-shell space-y-5">
         {/* 문의 주제 */}
         <div>
           <label className="block text-sm font-medium mb-1.5">문의 주제 <span className="text-red-500">*</span></label>
@@ -105,6 +112,10 @@ export default function ContactPage() {
           </select>
         </div>
 
+        {commercialTopic ? <div className="service-callout !mt-0">
+          <div><h2>{commercialTopic}</h2><p>이메일을 보내주시면 상담을 진행해 드립니다.</p><a className="underline text-sm" href={advertisingMailto(commercialTopic)}>{ADVERTISING_EMAIL}</a></div>
+          <a className="service-primary" href={advertisingMailto(commercialTopic)}>이메일로 문의 ↗</a>
+        </div> : <>
         {/* 이름 & 이메일 */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div>
@@ -163,6 +174,7 @@ export default function ContactPage() {
         >
           {submitting ? '접수 중...' : '문의 접수하기'}
         </button>
+        </>}
       </form>
     </div>
   )
