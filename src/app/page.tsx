@@ -1,6 +1,7 @@
 import { publicClient, publicMagazineQuery, latestPublicMagazine, latestPublicQuestions, activePublicSponsors } from '@/lib/public-magazine'
 import { parseEdition, stripMarkdown, articleMatches, classifyEdition, CATEGORY_LABELS, questionMatches, TOWNS } from '@/lib/editions'
 import type { Metadata } from 'next'
+import { editorialThumbnail } from '@/lib/editorial-thumbnail'
 import HomeContent, { type MagazinePost, type QuestionPost, type SponsoredBusiness } from './HomeContent'
 
 export const revalidate = 60
@@ -78,7 +79,7 @@ export default async function Home({ searchParams }: { searchParams: Params }) {
   const failed = articleResult.failed
   const questions = (community as QuestionPost[]).filter(p => questionMatches(p, edition)).slice(0, 3)
   if (category !== 'all' && needle) posts = posts.filter(p => category === 'homecare' ? ['living','construction'].includes(p.category) : p.category === category)
-  const raw: MagazinePost[] = posts.map(p => ({ ...p, content: stripMarkdown(p.content || '').slice(0, 210) }))
+  const raw: MagazinePost[] = posts.map(p => ({ ...p, thumbnail: editorialThumbnail(p), content: stripMarkdown(p.content || '').slice(0, 210) }))
   const filtered = raw.filter(p => articleMatches(p, edition))
   // On a regional homepage, locally identified news should come first.
   const ordered = edition !== 'all' && showHome
