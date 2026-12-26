@@ -38,24 +38,27 @@ export default function PricingPage() {
           <a className={styles.primary} href={advertisingMailto()}>광고 상담하기 <span aria-hidden="true">↗</span></a>
           <a className={styles.email} href={advertisingMailto()}>{ADVERTISING_EMAIL}</a>
         </div>
-        <div className={styles.visual}>
-          <div className={styles.mock} aria-hidden="true">
-            <div className={styles.mockHeader}><Image src="/logo.svg" width={82} height={36} alt="" /><span>뉴욕&nbsp; · &nbsp;뉴저지</span></div>
-            <div className={styles.mockNav}><span>동네 탐색</span><span>부동산</span><span>전문가 찾기</span></div>
-            <div className={styles.mockBody}>
-              <div className={styles.mockMain}>
-                <div className={styles.mockBanner}>매거진 광고</div>
-                <div className={styles.mockStory}>
-                  <div className={styles.mockPhoto}><div className={styles.houseOne} /><div className={styles.houseTwo} /><div className={styles.houseThree} /></div>
-                  <div className={styles.mockLines}><b>우리 동네 부동산</b><i/><i/></div>
-                </div>
-                <div className={styles.mockCards}><div/><div/><div/></div>
-              </div>
-              <div className={styles.mockSide}><div className={styles.mockProfile}><span>전문가 프로필</span><div className={styles.avatar}/><i/><i/></div><div className={styles.mockAd}>지역 광고</div></div>
+        <figure className={styles.visual}>
+          <div className={styles.adPreview}>
+            <div className={styles.adPhoto}>
+              <Image
+                src="/advertising-neighborhood.webp"
+                alt="뉴욕 스카이라인이 보이는 허드슨강 인근의 주택가를 표현한 광고용 이미지"
+                fill
+                sizes="(max-width: 640px) 92vw, (max-width: 1000px) 46vw, 620px"
+                priority
+                className={styles.photo}
+              />
+              <span className={styles.adTag}>광고 지면 예시</span>
+            </div>
+            <div className={styles.adCopy}>
+              <div className={styles.adCategory}>뉴욕 · 뉴저지 부동산</div>
+              <div className={styles.adHeadline}>동네를 아는 전문가와<br/>새로운 집을 찾아보세요.</div>
+              <p>지역 부동산 전문가 소개 광고</p>
             </div>
           </div>
-          <p className={styles.mockCaption}>매거진 광고 및 전문가 소개 지면 예시</p>
-        </div>
+          <figcaption className={styles.visualCaption}>가상 광고 디자인 예시 · AI 생성 이미지</figcaption>
+        </figure>
       </section>
 
       <section className={styles.section} aria-labelledby="options-title">
