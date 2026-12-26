@@ -1,3 +1,4 @@
+import EditorialImage from '@/components/EditorialImage'
 import { articleMatches, editionHref, compactHeadline } from '@/lib/editions'
 import { Metadata } from 'next'
 import Link from 'next/link'
@@ -182,10 +183,7 @@ export default async function NJRealEstatePillarPage() {
       href={`/post/${post.id}`}
       className="block bg-white border border-gray-200 rounded-lg overflow-hidden hover:shadow-md transition"
     >
-      {post.thumbnail && (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img src={post.thumbnail} alt={compactHeadline(post.title)} className="w-full h-32 object-cover" />
-      )}
+      <EditorialImage post={post} alt={compactHeadline(post.title)} width={480} height={270} sizes="(max-width: 640px) 50vw, 300px" className="w-full h-32 object-cover"/>
       <div className="p-3">
         <p className="text-sm font-medium text-gray-900 line-clamp-2 leading-snug">{compactHeadline(post.title)}</p>
       </div>

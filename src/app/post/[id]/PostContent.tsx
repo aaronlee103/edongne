@@ -1,22 +1,20 @@
 'use client'
 
 import Link from 'next/link'
-import Image from 'next/image'
+import EditorialImage from '@/components/EditorialImage'
 import { useState, useEffect, useMemo } from 'react'
 import { useParams, useRouter } from 'next/navigation'
 import { createClient } from '@/lib/supabase-client'
 import { classifyEdition, editionHref, EDITION_LABELS, CATEGORY_LABELS, compactHeadline, articleMatches, type Edition } from '@/lib/editions'
 import { splitEditorialHeadline, editorialDeckPreview, renderEditorialBody, stripLeadingThumbnailImage } from '@/lib/article-presentation'
-import { editorialThumbnail } from '@/lib/editorial-thumbnail'
+import { editorialThumbnail, type EditorialPost } from '@/lib/editorial-thumbnail'
 import { boardHref, communityTitle, communityCategory, communityPostCategory, relativeDate } from '@/lib/community'
 
 const AVATAR_EMOJI:Record<string,string>={bear:'🐻',rabbit:'🐰',fox:'🦊',cat:'🐱',dog:'🐶',owl:'🦉',panda:'🐼',deer:'🦌'}
 type RelatedPost={id:string;title:string;thumbnail?:string|null;created_at:string;category:string;town?:string|null}
 
-function OptimizedHero({src,alt}:{src:string;alt:string}){
-  let supported=false
-  try { const u=new URL(src,'https://www.edongne.com'); supported=(src.startsWith('/')&&!src.startsWith('//'))||(u.protocol==='https:'&&(u.hostname.endsWith('.supabase.co')||u.hostname==='images.unsplash.com')) } catch {}
-  return <figure className="article-hero">{supported?<Image src={src} alt={alt} width={1200} height={675} sizes="(max-width: 700px) 100vw, (max-width: 1100px) 75vw, 850px" priority className="object-contain"/>:<img src={src} alt={alt} fetchPriority="high" decoding="async"/>}</figure>
+function OptimizedHero({post,alt}:{post:EditorialPost;alt:string}){
+  return <figure className="article-hero"><EditorialImage post={post} alt={alt} width={1200} height={675} sizes="(max-width: 700px) 100vw, (max-width: 1100px) 75vw, 850px" priority className="object-contain"/></figure>
 }
 function Heart({filled=false}:{filled?:boolean}){
   return <svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill={filled?'currentColor':'none'} stroke="currentColor" strokeWidth="1.65" strokeLinecap="round"><path d="M20.5 8.5c0 3.5-4.4 7.5-8.5 11-4.1-3.5-8.5-7.5-8.5-11a4.6 4.6 0 0 1 8.5-2.4 4.6 4.6 0 0 1 8.5 2.4Z"/></svg>
@@ -48,7 +46,7 @@ function RelatedArticles({posts,edition,loading}: {posts:RelatedPost[];edition:E
   return <section className="article-rail-section">
     <div className="article-rail-title"><h2>{edition==='all'?'관련 기사':`${EDITION_LABELS[edition]} 관련 기사`}</h2><Link href={editionHref('/',edition)}>더 보기 →</Link></div>
     {loading?<div className="article-related-loading">관련 기사를 불러오는 중입니다.</div>:posts.length>0?posts.map(p=><Link prefetch={false} key={p.id} href={`/post/${p.id}`} title={p.title} className="article-related-item">
-      {p.thumbnail&&<div className="article-related-image"><Image src={p.thumbnail} alt="" fill sizes="108px" className="object-cover"/></div>}
+      <div className="article-related-image"><EditorialImage post={p} alt="" fill sizes="108px" className="object-cover"/></div>
       <div><span>{CATEGORY_LABELS[p.category]||p.category}</span><h3>{compactHeadline(p.title,66)}</h3><small>{relativeDate(p.created_at)}</small></div>
     </Link>):<p className="article-related-loading">관련 기사가 준비되면 이곳에 표시됩니다.</p>}
   </section>
@@ -254,7 +252,7 @@ export default function PostContent({ initialPost }: { initialPost?: any }) {
           {reportMessage&&<p role="status" className="community-policy-note">{reportMessage}</p>}
           {isPromotion&&<div className="community-policy-note"><strong>업체홍보</strong><p>회원이 작성한 광고성 글입니다. 이동네가 업체를 인증하거나 추천한 것이 아닙니다. <Link href="/community-guidelines">운영정책</Link></p></div>}
           <div className="article-share-row"><ShareTools id={postId} title={primary.headline}/></div>
-          {isMagazine&&heroThumbnail&&<OptimizedHero src={heroThumbnail} alt={primary.headline}/>}
+          {isMagazine&&heroThumbnail&&<OptimizedHero post={post} alt={primary.headline}/>}
           {isMagazine&&parsed.sections.length>1&&<details className="article-mobile-toc"><summary>기사 목차</summary><div>{parsed.sections.filter(s=>s.level<=3).map(s=><a key={s.id} href={`#${s.id}`}>{s.title}</a>)}</div></details>}
           {isMagazine?<div className="article-prose" dangerouslySetInnerHTML={{__html:parsed.html}}/>:<div className="article-prose community-post-body"><p>{post.content}</p>{post.image_url&&<figure><img src={post.image_url} alt="게시글 첨부 이미지" loading="lazy"/></figure>}</div>}
           {author==='이동네'&&isMagazine&&<p className="article-rights">© 이동네 edongne.com — 무단 전재 및 재배포 금지</p>}

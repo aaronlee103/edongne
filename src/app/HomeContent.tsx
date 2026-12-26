@@ -3,7 +3,7 @@
 import { splitEditorialHeadline, editorialDeckPreview } from '@/lib/article-presentation'
 
 import Link from 'next/link'
-import Image from 'next/image'
+import EditorialImage from '@/components/EditorialImage'
 import { useState, useEffect } from 'react'
 import {
   type Edition, EDITION_LABELS, CATEGORY_LABELS, TOWNS, classifyEdition,
@@ -29,9 +29,7 @@ const newspaperDate = () => new Intl.DateTimeFormat('ko-KR', {year:'numeric',mon
 const label = (p: MagazinePost) => CATEGORY_LABELS[p.category] || '부동산'
 function Photo({ post, feature = false, small = false }: {post: MagazinePost; feature?: boolean; small?: boolean}) {
   return <div className={`mag-photo ${feature ? 'feature-image' : ''} ${small ? 'small-photo' : ''}`}>
-    {post.thumbnail
-      ? <Image src={post.thumbnail} alt="" fill sizes={small ? '100px' : feature ? '(max-width:700px) 100vw, 410px' : '(max-width:700px) 50vw, 300px'} className={feature ? 'object-contain' : 'object-cover'} priority={feature}/>
-      : <div className="mag-no-photo"><img src="/logo.svg" alt="" width={92} height={38}/></div>}
+    <EditorialImage post={post} alt="" fill sizes={small ? '100px' : feature ? '(max-width:700px) 100vw, 410px' : '(max-width:700px) 50vw, 300px'} className={feature ? 'object-contain' : 'object-cover'} priority={feature}/>
   </div>
 }
 function ArticleLabel({post}: {post:MagazinePost}) {

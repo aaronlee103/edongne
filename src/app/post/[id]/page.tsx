@@ -3,7 +3,7 @@ import { cache } from 'react'
 import { notFound } from 'next/navigation'
 import { createServerSupabase } from '@/lib/supabase-server'
 import { splitEditorialHeadline, editorialDeckPreview } from '@/lib/article-presentation'
-import { editorialThumbnail } from '@/lib/editorial-thumbnail'
+import { editorialThumbnail, isLocalEditorialArt } from '@/lib/editorial-thumbnail'
 import PostContent from './PostContent'
 
 // ISR: 60초마다 재생성
@@ -75,8 +75,8 @@ export async function generateMetadata(
   const titles=post.type==='magazine'?splitEditorialHeadline(post.title):{headline:post.title,deck:''}
   const description = (editorialDeckPreview(titles.deck).summary||plainContent).substring(0,160)
   const thumbnail = editorialThumbnail(post)
-  const ogImage = thumbnail?.startsWith('/homecare/') ? new URL(thumbnail, SITE_URL).href : thumbnail || extractFirstImage(post.content || '') || null
-  const archivedImage = !!thumbnail?.startsWith('/homecare/')
+  const ogImage = thumbnail&&isLocalEditorialArt(thumbnail) ? new URL(thumbnail, SITE_URL).href : thumbnail || extractFirstImage(post.content || '') || null
+  const archivedImage = isLocalEditorialArt(thumbnail)
   const categoryLabel = CATEGORY_LABELS[post.category] || post.category
   const pageUrl = `${SITE_URL}/post/${params.id}`
 
@@ -118,7 +118,7 @@ export default async function PostPage({ params }: { params: { id: string } }) {
   // JSON-LD 구조화 데이터 (구글 뉴스/리치 결과)
   // 이미지 우선순위: 썸네일 > 본문 첫 이미지 > 사이트 기본 아이콘 (폴백)
   const thumbnail = editorialThumbnail(post)
-  const archivedImage = !!thumbnail?.startsWith('/homecare/')
+  const archivedImage = isLocalEditorialArt(thumbnail)
   const articleImage =
     (archivedImage && thumbnail ? new URL(thumbnail, SITE_URL).href : thumbnail) ||
     (post?.content ? extractFirstImage(post.content) : null) ||
