@@ -7,6 +7,7 @@ import { useParams, useRouter } from 'next/navigation'
 import { createClient } from '@/lib/supabase-client'
 import { classifyEdition, editionHref, EDITION_LABELS, CATEGORY_LABELS, compactHeadline, articleMatches, type Edition } from '@/lib/editions'
 import { splitEditorialHeadline, renderEditorialBody, stripLeadingThumbnailImage } from '@/lib/article-presentation'
+import { editorialThumbnail } from '@/lib/editorial-thumbnail'
 import { boardHref, communityTitle, communityCategory, communityPostCategory, relativeDate } from '@/lib/community'
 
 const AVATAR_EMOJI:Record<string,string>={bear:'🐻',rabbit:'🐰',fox:'🦊',cat:'🐱',dog:'🐶',owl:'🦉',panda:'🐼',deer:'🦌'}
@@ -96,6 +97,7 @@ export default function PostContent({ initialPost }: { initialPost?: any }) {
   const [reportMessage,setReportMessage]=useState('')
   const [reported,setReported]=useState(false)
   const isMagazine=post?.type==='magazine'||post?.type==='notice'
+  const heroThumbnail=editorialThumbnail(post)
   const classified=classifyEdition(post||{})
   const edition:Edition=classified==='ny'||classified==='nj'?classified:'all'
   const parsed=useMemo(()=>isMagazine&&post?renderEditorialBody(stripLeadingThumbnailImage(post.content||'',post.thumbnail)):{html:'',sections:[]},[post,isMagazine])
@@ -147,7 +149,7 @@ export default function PostContent({ initialPost }: { initialPost?: any }) {
         if(!active)return
         const candidates=[...new Map([...(same.data||[]),...(latest.data||[])].map(p=>[p.id,p])).values()].filter(p=>articleMatches(p,edition))
         const priority=(p:RelatedPost)=>(edition!=='all'&&classifyEdition(p)===edition?2:0)+(p.category===post.category?1:0)
-        setRelatedPosts(candidates.sort((a,b)=>priority(b)-priority(a)||Date.parse(b.created_at)-Date.parse(a.created_at)).slice(0,4))
+        setRelatedPosts(candidates.sort((a,b)=>priority(b)-priority(a)||Date.parse(b.created_at)-Date.parse(a.created_at)).slice(0,4).map(p=>({...p,thumbnail:editorialThumbnail(p)})))
       }catch{if(active)setRelatedPosts([])}finally{if(active)setRelatedLoading(false)}
     }
     loadRelated()
@@ -250,7 +252,7 @@ export default function PostContent({ initialPost }: { initialPost?: any }) {
           {reportMessage&&<p role="status" className="community-policy-note">{reportMessage}</p>}
           {isPromotion&&<div className="community-policy-note"><strong>업체홍보</strong><p>회원이 작성한 광고성 글입니다. 이동네가 업체를 인증하거나 추천한 것이 아닙니다. <Link href="/community-guidelines">운영정책</Link></p></div>}
           <div className="article-share-row"><ShareTools id={postId} title={post.title}/></div>
-          {isMagazine&&post.thumbnail&&<OptimizedHero src={post.thumbnail} alt={primary.headline}/>}
+          {isMagazine&&heroThumbnail&&<OptimizedHero src={heroThumbnail} alt={primary.headline}/>}
           {isMagazine&&parsed.sections.length>1&&<details className="article-mobile-toc"><summary>기사 목차</summary><div>{parsed.sections.filter(s=>s.level<=3).map(s=><a key={s.id} href={`#${s.id}`}>{s.title}</a>)}</div></details>}
           {isMagazine?<div className="article-prose" dangerouslySetInnerHTML={{__html:parsed.html}}/>:<div className="article-prose community-post-body"><p>{post.content}</p>{post.image_url&&<figure><img src={post.image_url} alt="게시글 첨부 이미지" loading="lazy"/></figure>}</div>}
           {author==='이동네'&&isMagazine&&<p className="article-rights">© 이동네 edongne.com — 무단 전재 및 재배포 금지</p>}

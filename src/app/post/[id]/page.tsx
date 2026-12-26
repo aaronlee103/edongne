@@ -2,6 +2,7 @@ import { Metadata } from 'next'
 import { cache } from 'react'
 import { notFound } from 'next/navigation'
 import { createServerSupabase } from '@/lib/supabase-server'
+import { editorialThumbnail } from '@/lib/editorial-thumbnail'
 import PostContent from './PostContent'
 
 // ISR: 60초마다 재생성
@@ -71,7 +72,9 @@ export async function generateMetadata(
 
   const plainContent = stripMarkdown(post.content || '')
   const description = plainContent.substring(0, 160)
-  const ogImage = post.thumbnail || extractFirstImage(post.content || '') || null
+  const thumbnail = editorialThumbnail(post)
+  const ogImage = thumbnail?.startsWith('/homecare/') ? new URL(thumbnail, SITE_URL).href : thumbnail || extractFirstImage(post.content || '') || null
+  const archivedImage = !!thumbnail?.startsWith('/homecare/')
   const categoryLabel = CATEGORY_LABELS[post.category] || post.category
   const pageUrl = `${SITE_URL}/post/${params.id}`
 
@@ -88,7 +91,7 @@ export async function generateMetadata(
       section: categoryLabel,
       siteName: '이동네',
       locale: 'ko_KR',
-      ...(ogImage && { images: [{ url: ogImage, width: 1200, height: 630, alt: post.title }] }),
+      ...(ogImage && { images: [{ url: ogImage, width: archivedImage ? 768 : 1200, height: archivedImage ? 432 : 630, alt: post.title }] }),
     },
     twitter: {
       card: ogImage ? 'summary_large_image' : 'summary',
@@ -112,8 +115,10 @@ export default async function PostPage({ params }: { params: { id: string } }) {
 
   // JSON-LD 구조화 데이터 (구글 뉴스/리치 결과)
   // 이미지 우선순위: 썸네일 > 본문 첫 이미지 > 사이트 기본 아이콘 (폴백)
+  const thumbnail = editorialThumbnail(post)
+  const archivedImage = !!thumbnail?.startsWith('/homecare/')
   const articleImage =
-    post?.thumbnail ||
+    (archivedImage && thumbnail ? new URL(thumbnail, SITE_URL).href : thumbnail) ||
     (post?.content ? extractFirstImage(post.content) : null) ||
     `${SITE_URL}/apple-touch-icon.png`
 
@@ -146,8 +151,8 @@ export default async function PostPage({ params }: { params: { id: string } }) {
     image: {
       '@type': 'ImageObject',
       url: articleImage,
-      width: 1536,
-      height: 1024,
+      width: archivedImage ? 768 : 1536,
+      height: archivedImage ? 432 : 1024,
     },
     articleSection: CATEGORY_LABELS[post.category] || post.category,
     inLanguage: 'ko',

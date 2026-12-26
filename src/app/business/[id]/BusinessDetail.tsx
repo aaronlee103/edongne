@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react'
 import Image from 'next/image'
+import { editorialThumbnail } from '@/lib/editorial-thumbnail'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { createClient } from '@/lib/supabase-client'
@@ -85,7 +86,7 @@ export default function BusinessDetailClient({ params }: { params: { id: string 
         .or('published.is.null,published.eq.true')
         .order('created_at', { ascending: false })
         .limit(10)
-      if (posts) setAuthorPosts(posts)
+      if (posts) setAuthorPosts(posts.map(post=>({...post,thumbnail:editorialThumbnail(post)})))
 
       // Fetch listings for realtor businesses
       if (biz.type === 'realtor') {

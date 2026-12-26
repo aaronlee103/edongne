@@ -9,6 +9,7 @@ import { uploadImage } from '@/lib/upload'
 import { useAdminRegion } from '@/context/AdminRegionContext'
 import { CATEGORY_LABELS, classifyEdition, EDITION_LABELS } from '@/lib/editions'
 import { splitEditorialHeadline } from '@/lib/article-presentation'
+import { editorialThumbnail } from '@/lib/editorial-thumbnail'
 import AdminIcon from '@/components/admin/AdminIcon'
 
 const MAGAZINE_CATEGORIES = [
@@ -125,9 +126,10 @@ function MagazinePageContent() {
         <thead><tr><th>기사 제목</th><th>카테고리</th><th>지역</th><th>등록일</th><th>공개 상태</th><th>관리</th></tr></thead>
         <tbody>{loading?<tr><td colSpan={6} className="admin-loading">기사를 불러오는 중입니다.</td></tr>:loadError?<tr><td colSpan={6} className="admin-loading">불러오지 못했습니다. <button className="admin-text-link" onClick={()=>setRevision(n=>n+1)}>다시 시도</button></td></tr>:!posts.length?<tr><td colSpan={6} className="admin-loading">조건에 맞는 기사가 없습니다.</td></tr>:posts.map(post=>{
           const edition=classifyEdition(post)
+          const previewThumbnail=editorialThumbnail(post)
           const {headline,deck}=splitEditorialHeadline(post.title)
           return <tr key={post.id}>
-            <td><div className="admin-article-cell">{post.thumbnail?<Image src={post.thumbnail} alt="" width={76} height={49} className="admin-article-thumb" unoptimized/>:<div className="admin-article-placeholder"><AdminIcon name="article" size={24}/></div>}<div><Link href={`/post/${post.id}`} title={post.title}>{headline}</Link>{deck&&<span className="admin-list-subtitle" title={deck}>{deck}</span>}</div></div></td>
+            <td><div className="admin-article-cell">{previewThumbnail?<Image src={previewThumbnail} alt="" width={76} height={49} className="admin-article-thumb" unoptimized/>:<div className="admin-article-placeholder"><AdminIcon name="article" size={24}/></div>}<div><Link href={`/post/${post.id}`} title={post.title}>{headline}</Link>{deck&&<span className="admin-list-subtitle" title={deck}>{deck}</span>}</div></div></td>
             <td className="admin-nowrap">{post.type==='notice'?'공지':CATEGORY_LABELS[post.category]||MAGAZINE_CATEGORIES.find(c=>c.key===post.category)?.label||post.category}</td>
             <td className="admin-nowrap">{edition==='ny'||edition==='nj'?EDITION_LABELS[edition]:'공통·미분류'}</td>
             <td className="admin-nowrap admin-date">{new Date(post.created_at).toLocaleDateString('ko-KR',{timeZone:'America/New_York'})}</td>
@@ -273,7 +275,7 @@ function MagazineEditor({ supabase, editingPost, onPublish }: { supabase: any; e
         <label className="block text-sm font-medium mb-1.5">대표 이미지</label>
         {thumbnail ? (
           <div className="relative inline-block">
-            <Image src={thumbnail} alt="썸네일" width={192} height={128} className="object-cover rounded-lg border border-border" unoptimized />
+            <Image src={editorialThumbnail({id:editingPost?.id||'',thumbnail})||thumbnail} alt="썸네일" width={192} height={128} className="object-cover rounded-lg border border-border" unoptimized />
             <button
               onClick={() => setThumbnail('')}
               className="absolute -top-2 -right-2 w-6 h-6 bg-black text-white rounded-full text-xs flex items-center justify-center"
