@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react'
 import Image from 'next/image'
+import EditorialImage from '@/components/EditorialImage'
 import { editorialThumbnail } from '@/lib/editorial-thumbnail'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
@@ -380,7 +381,7 @@ export default function BusinessDetailClient({ params }: { params: { id: string 
             {authorPosts.map((ap) => (
               <Link key={ap.id} href={`/post/${ap.id}`} className="flex gap-3 border border-border rounded-lg p-3 hover:shadow-md transition-all group">
                 {ap.thumbnail && (
-                  <Image src={ap.thumbnail} alt="" width={80} height={64} className="object-cover rounded flex-shrink-0" />
+                  <EditorialImage post={ap} alt="" width={80} height={64} className="object-cover rounded flex-shrink-0" />
                 )}
                 <div className="min-w-0 flex-1">
                   <p className="text-sm font-medium line-clamp-2 group-hover:text-secondary">{ap.title}</p>

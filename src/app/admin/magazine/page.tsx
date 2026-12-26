@@ -3,7 +3,7 @@
 import { useState, useEffect, useRef, Suspense } from 'react'
 import { useSearchParams, useRouter } from 'next/navigation'
 import Link from 'next/link'
-import Image from 'next/image'
+import EditorialImage from '@/components/EditorialImage'
 import { createClient } from '@/lib/supabase-client'
 import { uploadImage } from '@/lib/upload'
 import { useAdminRegion } from '@/context/AdminRegionContext'
@@ -129,7 +129,7 @@ function MagazinePageContent() {
           const previewThumbnail=editorialThumbnail(post)
           const {headline,deck}=splitEditorialHeadline(post.title)
           return <tr key={post.id}>
-            <td><div className="admin-article-cell">{previewThumbnail?<Image src={previewThumbnail} alt="" width={76} height={49} className="admin-article-thumb" unoptimized/>:<div className="admin-article-placeholder"><AdminIcon name="article" size={24}/></div>}<div><Link href={`/post/${post.id}`} title={post.title}>{headline}</Link>{deck&&<span className="admin-list-subtitle" title={deck}>{deck}</span>}</div></div></td>
+            <td><div className="admin-article-cell">{previewThumbnail?<EditorialImage post={post} alt="" width={76} height={49} className="admin-article-thumb"/>:<div className="admin-article-placeholder"><AdminIcon name="article" size={24}/></div>}<div><Link href={`/post/${post.id}`} title={post.title}>{headline}</Link>{deck&&<span className="admin-list-subtitle" title={deck}>{deck}</span>}{previewThumbnail&&previewThumbnail!==post.thumbnail&&<span className="text-xs text-muted">자동 일러스트 적용</span>}</div></div></td>
             <td className="admin-nowrap">{post.type==='notice'?'공지':CATEGORY_LABELS[post.category]||MAGAZINE_CATEGORIES.find(c=>c.key===post.category)?.label||post.category}</td>
             <td className="admin-nowrap">{edition==='ny'||edition==='nj'?EDITION_LABELS[edition]:'공통·미분류'}</td>
             <td className="admin-nowrap admin-date">{new Date(post.created_at).toLocaleDateString('ko-KR',{timeZone:'America/New_York'})}</td>
@@ -278,9 +278,11 @@ function MagazineEditor({ supabase, editingPost, onPublish }: { supabase: any; e
       {/* 대표 이미지 */}
       <div>
         <label className="block text-sm font-medium mb-1.5">대표 이미지</label>
+        {type==='magazine'&&editorialThumbnail({id:editingPost?.id||'',thumbnail,title,category,type})!==thumbnail&&<div className="mb-2 text-xs text-muted">구형 또는 미등록 대표 이미지는 기사 주제에 맞는 일러스트로 자동 표시됩니다. 새 이미지를 업로드하면 우선 적용됩니다.</div>}
+        {!thumbnail&&type==='magazine'&&<div className="mb-2"><EditorialImage post={{id:editingPost?.id||'',thumbnail,title,category,type}} alt="자동 대표 이미지 미리보기" width={192} height={108} className="object-cover rounded-lg border border-border"/></div>}
         {thumbnail ? (
           <div className="relative inline-block">
-            <Image src={editorialThumbnail({id:editingPost?.id||'',thumbnail})||thumbnail} alt="썸네일" width={192} height={128} className="object-cover rounded-lg border border-border" unoptimized />
+            <EditorialImage post={{id:editingPost?.id||'',thumbnail,title,category,type}} alt="썸네일" width={192} height={108} className="object-cover rounded-lg border border-border"/>
             <button
               onClick={() => setThumbnail('')}
               className="absolute -top-2 -right-2 w-6 h-6 bg-black text-white rounded-full text-xs flex items-center justify-center"

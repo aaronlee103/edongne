@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useRef } from 'react'
 import { useParams, useRouter } from 'next/navigation'
-import Image from 'next/image'
+import EditorialImage from '@/components/EditorialImage'
 import { splitEditorialHeadline, editorialTitleOnSave, editorialTitleError, HEADLINE_LIMIT, DECK_LIMIT } from '@/lib/article-presentation'
 import { editorialThumbnail } from '@/lib/editorial-thumbnail'
 import { createClient } from '@/lib/supabase-client'
@@ -236,9 +236,11 @@ export default function EditPostPage() {
         {isMagazine && (
           <div>
             <label className="block text-sm font-medium mb-1.5">대표 이미지</label>
+            {postType==='magazine'&&editorialThumbnail({id:postId,thumbnail,title,category,type:postType})!==thumbnail&&<div className="mb-2 text-xs text-muted">구형 또는 미등록 이미지는 주제별 일러스트로 자동 표시됩니다. 새 이미지가 우선 적용됩니다.</div>}
+            {!thumbnail&&postType==='magazine'&&<div className="mb-2"><EditorialImage post={{id:postId,thumbnail,title,category,type:postType}} alt="자동 대표 이미지 미리보기" width={192} height={108} className="object-cover rounded-lg border border-border"/></div>}
             {thumbnail ? (
               <div className="relative inline-block">
-                <Image src={editorialThumbnail({id:postId,thumbnail})||thumbnail} alt="썸네일" width={192} height={128} className="object-cover rounded-lg border border-border" unoptimized />
+                <EditorialImage post={{id:postId,thumbnail,title,category,type:postType}} alt="썸네일" width={192} height={108} className="object-cover rounded-lg border border-border"/>
                 <button
                   type="button"
                   onClick={() => setThumbnail('')}
