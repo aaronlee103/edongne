@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { splitEditorialHeadline, renderEditorialBody, stripLeadingThumbnailImage } from '../src/lib/article-presentation.ts'
+import { splitEditorialHeadline, editorialTitleOnSave, editorialTitleError, editorialDeckPreview, renderEditorialBody, stripLeadingThumbnailImage } from '../src/lib/article-presentation.ts'
 
 test('the long Long Island headline keeps every fact across headline and deck', () => {
   const title = '2026년 11월 Long Island 시세 비교 — Nassau $875K(+4.2%)는 첫 호가의 98.5%, Suffolk $730K(+1.4%)는 100.1%, Syosset $1.16M·Levittown $750K·Commack $880K·Ronkonkoma $663K: 모기지 7.15%에서 월 원리금 $1,616~$7,121'
@@ -39,4 +39,23 @@ test('duplicated leading thumbnail is removed but different illustrations are re
   const content = '![동네](https://example.org/house.jpg?v=1)\n\n본문\n\n![다른 사진](/map.jpg)'
   assert.equal(stripLeadingThumbnailImage(content,'https://example.org/house.jpg?v=2'), '본문\n\n![다른 사진](/map.jpg)')
   assert.equal(stripLeadingThumbnailImage(content,'https://example.org/other.jpg'),content)
+})
+
+test('the screenshot headline has a separate short title and complete subtitle',()=>{
+  const title='새집은 10.1개월치 쌓였지만 NY·NJ 집값은 다르다 — 12월 23일 발표 신축 판매 56.2만 건, 가격 할인과 클로징 크레딧을 비교하는 법'
+  const parts=splitEditorialHeadline(title)
+  assert.equal(parts.headline,'새집은 10.1개월치 쌓였지만 NY·NJ 집값은 다르다')
+  assert.equal(parts.deck,'12월 23일 발표 신축 판매 56.2만 건, 가격 할인과 클로징 크레딧을 비교하는 법')
+  assert.equal(editorialTitleOnSave(parts.headline,parts.deck,title),title)
+})
+test('historical long data is preserved; new editorial entries have length checks',()=>{
+  const original='12월 14일 주지사가 서명했다 — 뉴욕시 퇴거 통지서 온라인 게시 의무: '+ '상세 정보, '.repeat(32)
+  const parts=splitEditorialHeadline(original)
+  assert.equal(editorialTitleOnSave(parts.headline,parts.deck,original),original)
+  assert.equal(editorialTitleError(parts.headline,parts.deck,original),null)
+  assert.ok(editorialTitleError('가'.repeat(65),''))
+  assert.ok(editorialTitleError('제목','가'.repeat(161)))
+  assert.equal(editorialTitleOnSave('짧은 제목','부제목'),'짧은 제목 — 부제목')
+  const preview=editorialDeckPreview(parts.deck)
+  assert.equal(preview.summary+' '+preview.remainder,parts.deck.trim())
 })

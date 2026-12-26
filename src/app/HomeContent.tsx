@@ -1,5 +1,7 @@
 'use client'
 
+import { splitEditorialHeadline, editorialDeckPreview } from '@/lib/article-presentation'
+
 import Link from 'next/link'
 import Image from 'next/image'
 import { useState, useEffect } from 'react'
@@ -132,6 +134,7 @@ export default function HomeContent({posts,allPosts,questions,sponsors,edition,c
   const name=EDITION_LABELS[edition]
   const title=search?'기사 검색':town?`${town} 동네 가이드`:section==='town'?`${name} 동네 탐색`:category!=='all'?`${name} ${CATEGORY_LABELS[category]}`:`${name} 부동산`
   const lead=home?(edition==='all'?posts.find(p=>p.category==='editor')||posts[0]:posts.find(p=>classifyEdition(p)===edition&&p.category==='editor')||posts.find(p=>classifyEdition(p)===edition)||posts[0]):null
+  const leadSummary=lead?(editorialDeckPreview(splitEditorialHeadline(lead.title).deck).summary||((lead.content||'').length>130?(lead.content||'').slice(0,129)+'…':lead.content||'')):''
   const highlights=posts.filter(p=>p.id!==lead?.id).slice(0,3)
   const shown=new Set([lead?.id,...highlights.map(p=>p.id)].filter(Boolean) as string[])
   const sharedGuides=allPosts.filter(p=>!shown.has(p.id)&&['finance','living','construction','editor'].includes(p.category)&&['shared','unknown'].includes(classifyEdition(p))).slice(0,4)
@@ -142,7 +145,7 @@ export default function HomeContent({posts,allPosts,questions,sponsors,edition,c
     {home ? <>
       {lead && <div className="mag-lead-grid">
         <Link prefetch={false} href={`/post/${lead.id}`} className="mag-feature" title={lead.title}>
-          <Photo post={lead} feature/><div><ArticleLabel post={lead}/><h2>{compactHeadline(lead.title, 78)}</h2>{lead.content&&<p>{lead.content.length>130?lead.content.slice(0,129)+'…':lead.content}</p>}<div className="mag-meta">{dateLabel(lead.created_at)} · 이동네</div></div>
+          <Photo post={lead} feature/><div><ArticleLabel post={lead}/><h2>{compactHeadline(lead.title, 78)}</h2>{leadSummary&&<p>{leadSummary}</p>}<div className="mag-meta">{dateLabel(lead.created_at)} · 이동네</div></div>
         </Link>
         <aside className="mag-lead-list"><div className="mag-section-head"><h2>오늘의 주요 소식</h2><Link href={editionHref('/',edition,{section:'latest'})}>더 보기</Link></div>
           {highlights.map(p=><TopicRow key={p.id} post={p}/>)}

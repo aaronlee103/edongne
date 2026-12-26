@@ -5,7 +5,7 @@ import Link from 'next/link'
 import { createClient } from '@/lib/supabase-client'
 import { useAdminRegion } from '@/context/AdminRegionContext'
 import { CATEGORY_LABELS, classifyEdition, EDITION_LABELS } from '@/lib/editions'
-import { splitEditorialHeadline } from '@/lib/article-presentation'
+import { splitEditorialHeadline, editorialTitleError, editorialTitleOnSave } from '@/lib/article-presentation'
 import { aggregateViews, type ViewEvent } from '@/lib/admin-analytics'
 import AdminIcon, {type AdminIconName} from '@/components/admin/AdminIcon'
 
@@ -158,21 +158,23 @@ export default function AdminDashboard(){
 }
 
 function QuickWrite({onWrite}:{onWrite:()=>void}){
-  const [title,setTitle]=useState(''),[content,setContent]=useState('')
+  const [title,setTitle]=useState(''),[content,setContent]=useState(''),[deck,setDeck]=useState('')
   const [type,setType]=useState<'community'|'notice'|'magazine'>('community')
   const [loading,setLoading]=useState(false)
   const [message,setMessage]=useState('')
   async function handleSubmit(e:React.FormEvent){
     e.preventDefault()
     if(!title.trim()||!content.trim()||loading)return
+    const titleError=type==='magazine'?editorialTitleError(title,deck):null
+    if(titleError){setMessage(titleError);return}
     setLoading(true);setMessage('')
     try{
       const supabase=createClient()
       const {data:{user}}=await supabase.auth.getUser()
       if(!user){setMessage('로그인이 필요합니다.');return}
-      const {error}=await supabase.from('posts').insert({user_id:user.id,type,category:type==='community'?'free':'topic',title:title.trim(),content:content.trim()})
+      const {error}=await supabase.from('posts').insert({user_id:user.id,type,category:type==='community'?'free':'topic',title:type==='magazine'?editorialTitleOnSave(title,deck):title.trim(),content:content.trim()})
       if(error){setMessage('게시하지 못했습니다: '+error.message);return}
-      setTitle('');setContent('');setMessage('게시되었습니다.');onWrite()
+      setTitle('');setDeck('');setContent('');setMessage('게시되었습니다.');onWrite()
     }catch{setMessage('게시하지 못했습니다. 다시 시도해 주세요.')}
     finally{setLoading(false)}
   }
@@ -181,6 +183,7 @@ function QuickWrite({onWrite}:{onWrite:()=>void}){
     <form onSubmit={handleSubmit}>
       <div className="admin-segments" aria-label="글 유형">{(['community','notice','magazine'] as const).map(t=><button key={t} type="button" aria-pressed={type===t} className={type===t?'selected':''} onClick={()=>setType(t)}>{TYPE_LABELS[t]}</button>)}</div>
       <label htmlFor="quick-title">제목</label><input id="quick-title" value={title} onChange={e=>setTitle(e.target.value)} placeholder="제목 입력" required/>
+      {type==='magazine'&&<><label htmlFor="quick-deck">부제목 (선택)</label><textarea id="quick-deck" rows={2} value={deck} onChange={e=>setDeck(e.target.value)} placeholder="핵심 수치 또는 기사 설명" /></>}
       <label htmlFor="quick-content">내용</label><textarea id="quick-content" rows={5} value={content} onChange={e=>setContent(e.target.value)} placeholder="내용 입력" required/>
       {message&&<p role="status" className="admin-quick-message">{message}</p>}
       <button className="admin-primary" type="submit" disabled={loading||!title.trim()||!content.trim()}>{loading?'게시 중...':'게시하기'} <AdminIcon name="arrow" size={16}/></button>

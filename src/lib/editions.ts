@@ -1,3 +1,4 @@
+import { splitEditorialHeadline } from './article-presentation.ts'
 // Editorial editions are deliberately distinct from the legacy DB region ('ny'
 // means NY & NJ). No DB mutation or schema migration is needed.
 export type Edition = 'all' | 'ny' | 'nj'
@@ -72,12 +73,7 @@ export function editionLabel(post: EditionInput): string {
   return detected === 'ny' || detected === 'nj' ? EDITION_LABELS[detected] : 'NY · NJ'
 }
 export function compactHeadline(title: string, max = 68): string {
-  const clean = title.trim()
-  const first = clean.split(/\s+[—–]\s+/)[0]
-  // Preserve topic-specific qualifiers; don't use a vague dated announcement
-  // as the sole headline. Full original title remains on the article.
-  const useful = first.length >= 13 && !/^\d{1,2}월\s*\d{1,2}일/.test(first) && !/(?:서명했다|거부권을 행사했다)$/.test(first)
-  const candidate = useful && first.length < clean.length ? first : clean
+  const candidate = splitEditorialHeadline(title).headline
   const chars = Array.from(candidate)
   return chars.length > max ? chars.slice(0, max - 1).join('').trimEnd() + '…' : candidate
 }

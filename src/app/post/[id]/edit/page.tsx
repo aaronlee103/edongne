@@ -3,6 +3,7 @@
 import { useState, useEffect, useRef } from 'react'
 import { useParams, useRouter } from 'next/navigation'
 import Image from 'next/image'
+import { splitEditorialHeadline, editorialTitleOnSave, editorialTitleError, HEADLINE_LIMIT, DECK_LIMIT } from '@/lib/article-presentation'
 import { editorialThumbnail } from '@/lib/editorial-thumbnail'
 import { createClient } from '@/lib/supabase-client'
 import { uploadImage } from '@/lib/upload'
@@ -30,6 +31,8 @@ export default function EditPostPage() {
   const [postType, setPostType] = useState<'community' | 'magazine' | 'notice'>('community')
   const [category, setCategory] = useState('free')
   const [title, setTitle] = useState('')
+  const [deck, setDeck] = useState('')
+  const [originalTitle,setOriginalTitle]=useState('')
   const [content, setContent] = useState('')
   const [thumbnail, setThumbnail] = useState('')
   const [tags, setTags] = useState('')
@@ -87,7 +90,10 @@ export default function EditPostPage() {
 
     setPostType(post.type || 'community')
     setCategory(post.type === 'community' ? communityPostCategory(post) : post.category)
-    setTitle(post.title)
+    setOriginalTitle(post.title)
+    const titles=post.type==='magazine'?splitEditorialHeadline(post.title):{headline:post.title,deck:''}
+    setTitle(titles.headline)
+    setDeck(titles.deck)
     setContent(post.content)
     setThumbnail(post.thumbnail || '')
     setTags(post.tags?.join(', ') || '')
@@ -133,9 +139,11 @@ export default function EditPostPage() {
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
+    const titleError=postType==='magazine'?editorialTitleError(title,deck,originalTitle):null
+    if(titleError){alert(titleError);return}
     setSaving(true)
 
-    const updateData: any = { category: isMagazine ? category : communityStoredCategory(category), title: isMagazine ? title : communityStoredTitle(title, category, communityTitleEdition(title)), content, published }
+    const updateData: any = { category: isMagazine ? category : communityStoredCategory(category), title: postType==='magazine' ? editorialTitleOnSave(title,deck,originalTitle) : isMagazine ? title : communityStoredTitle(title, category, communityTitleEdition(title)), content, published }
 
     if (isMagazine) {
       updateData.thumbnail = thumbnail || null
@@ -261,12 +269,17 @@ export default function EditPostPage() {
             value={title}
             onChange={(e) => setTitle(e.target.value)}
             placeholder="제목을 입력하세요"
-            maxLength={200}
+            maxLength={postType==='magazine'?undefined:200}
             className="w-full px-4 py-2.5 border border-border rounded-lg text-sm focus:outline-none focus:border-black"
             required
           />
         </div>
 
+        {postType==='magazine'&&<div>
+          <label htmlFor="edit-deck" className="block text-sm font-medium mb-1.5">부제목 (선택)</label>
+          <textarea id="edit-deck" rows={2} value={deck} onChange={e=>setDeck(e.target.value)} className="w-full px-4 py-2.5 border border-border rounded-lg text-sm focus:outline-none focus:border-black" placeholder="핵심 수치 또는 기사 설명"/>
+          <p className="text-xs text-muted mt-1">제목 {title.length}/{HEADLINE_LIMIT}자 · 부제목 {deck.length}/{DECK_LIMIT}자 권장</p>
+        </div>}
         {/* 내용 */}
         <div>
           <div className="flex items-center justify-between mb-1.5">

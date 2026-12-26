@@ -1,4 +1,4 @@
-import { articleMatches, editionHref } from '@/lib/editions'
+import { articleMatches, editionHref, compactHeadline } from '@/lib/editions'
 import { Metadata } from 'next'
 import Link from 'next/link'
 import { createServerSupabase } from '@/lib/supabase-server'
@@ -176,10 +176,10 @@ export default async function NYRealEstatePillarPage() {
     >
       {post.thumbnail && (
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={post.thumbnail} alt={post.title} className="w-full h-32 object-cover" />
+        <img src={post.thumbnail} alt={compactHeadline(post.title)} className="w-full h-32 object-cover" />
       )}
       <div className="p-3">
-        <p className="text-sm font-medium text-gray-900 line-clamp-2 leading-snug">{post.title}</p>
+        <p className="text-sm font-medium text-gray-900 line-clamp-2 leading-snug">{compactHeadline(post.title)}</p>
       </div>
     </Link>
   )

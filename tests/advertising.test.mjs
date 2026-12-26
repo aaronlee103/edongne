@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
-import { ADVERTISING_EMAIL, advertisingMailto, COMMERCIAL_TOPICS } from '../src/lib/advertising.ts'
+import { ADVERTISING_EMAIL, advertisingMailto, COMMERCIAL_TOPICS, inquiryHref } from '../src/lib/advertising.ts'
 
 test('each commercial inquiry opens an email to the same address with an identifiable subject', () => {
   assert.equal(ADVERTISING_EMAIL,'info@edongne.com')
@@ -19,6 +19,8 @@ test('public advertising entry and business registration no longer show prices o
   const registration=readFileSync(new URL('../src/app/business-register/page.tsx',import.meta.url),'utf8')
   assert.doesNotMatch(pricing,/\$\d+|\/api\/checkout/)
   assert.doesNotMatch(registration,/\$\d+|\/api\/checkout/)
-  assert.match(registration,/redirect\('\/pricing#business-profile'\)/)
-  assert.match(pricing,/advertisingMailto\(offer.topic\)/)
+  assert.match(registration,/redirect\('\/contact\?topic=business_register'\)/)
+  assert.match(pricing,/inquiryHref\(offer.topic\)/)
 })
+
+test("commercial form links preserve the selected inquiry type",()=>{for(const topic of Object.keys(COMMERCIAL_TOPICS)){assert.equal(inquiryHref(topic),"/contact?topic="+topic)}})

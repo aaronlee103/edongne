@@ -2,6 +2,7 @@ import { Metadata } from 'next'
 import { cache } from 'react'
 import { notFound } from 'next/navigation'
 import { createServerSupabase } from '@/lib/supabase-server'
+import { splitEditorialHeadline, editorialDeckPreview } from '@/lib/article-presentation'
 import { editorialThumbnail } from '@/lib/editorial-thumbnail'
 import PostContent from './PostContent'
 
@@ -71,7 +72,8 @@ export async function generateMetadata(
   }
 
   const plainContent = stripMarkdown(post.content || '')
-  const description = plainContent.substring(0, 160)
+  const titles=post.type==='magazine'?splitEditorialHeadline(post.title):{headline:post.title,deck:''}
+  const description = (editorialDeckPreview(titles.deck).summary||plainContent).substring(0,160)
   const thumbnail = editorialThumbnail(post)
   const ogImage = thumbnail?.startsWith('/homecare/') ? new URL(thumbnail, SITE_URL).href : thumbnail || extractFirstImage(post.content || '') || null
   const archivedImage = !!thumbnail?.startsWith('/homecare/')
@@ -79,11 +81,11 @@ export async function generateMetadata(
   const pageUrl = `${SITE_URL}/post/${params.id}`
 
   return {
-    title: post.title,
+    title: titles.headline,
     ...(post.published === false && {robots: {index:false,follow:false}}),
     description,
     openGraph: {
-      title: post.title,
+      title: titles.headline,
       description,
       url: pageUrl,
       type: 'article',
@@ -91,11 +93,11 @@ export async function generateMetadata(
       section: categoryLabel,
       siteName: '이동네',
       locale: 'ko_KR',
-      ...(ogImage && { images: [{ url: ogImage, width: archivedImage ? 768 : 1200, height: archivedImage ? 432 : 630, alt: post.title }] }),
+      ...(ogImage && { images: [{ url: ogImage, width: archivedImage ? 768 : 1200, height: archivedImage ? 432 : 630, alt: titles.headline }] }),
     },
     twitter: {
       card: ogImage ? 'summary_large_image' : 'summary',
-      title: post.title,
+      title: titles.headline,
       description,
       ...(ogImage && { images: [ogImage] }),
     },
@@ -125,7 +127,7 @@ export default async function PostPage({ params }: { params: { id: string } }) {
   const jsonLd = post ? {
     '@context': 'https://schema.org',
     '@type': post.type === 'magazine' ? 'NewsArticle' : 'Article',
-    headline: post.title,
+    headline: post.type==='magazine'?splitEditorialHeadline(post.title).headline:post.title,
     description: stripMarkdown(post.content || '').substring(0, 160),
     datePublished: post.created_at,
     dateModified: post.created_at,
