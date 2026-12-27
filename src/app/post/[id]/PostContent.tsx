@@ -1,6 +1,10 @@
 'use client'
 
 import Link from 'next/link'
+import { MemberAvatar, MemberBadge } from '@/components/MemberBadge'
+import { useMemberPreferences } from '@/lib/member-preferences'
+import { publicMemberActivities } from '@/lib/member-activity'
+import { activityPoints, type MemberActivity } from '@/lib/member-level'
 import SocialFollow from '@/components/layout/SocialFollow'
 import EditorialImage from '@/components/EditorialImage'
 import { useState, useEffect, useMemo } from 'react'
@@ -11,7 +15,6 @@ import { splitEditorialHeadline, editorialDeckPreview, renderEditorialBody, stri
 import { editorialThumbnail, type EditorialPost } from '@/lib/editorial-thumbnail'
 import { boardHref, communityTitle, communityCategory, communityPostCategory, relativeDate } from '@/lib/community'
 
-const AVATAR_EMOJI:Record<string,string>={bear:'🐻',rabbit:'🐰',fox:'🦊',cat:'🐱',dog:'🐶',owl:'🦉',panda:'🐼',deer:'🦌'}
 type RelatedPost={id:string;title:string;thumbnail?:string|null;created_at:string;category:string;town?:string|null}
 
 function OptimizedHero({post,alt}:{post:EditorialPost;alt:string}){
@@ -87,6 +90,12 @@ export default function PostContent({ initialPost }: { initialPost?: any }) {
   const [liked,setLiked]=useState(false)
   const [likeCount,setLikeCount]=useState<number|null>(null)
   const [likeLoading,setLikeLoading]=useState(false)
+  const prefs=useMemberPreferences()
+  const [commentLimit,setCommentLimit]=useState<number>(prefs.commentsPerPage)
+  const [activities,setActivities]=useState<Record<string,MemberActivity>>({})
+  const [bookmarked,setBookmarked]=useState<boolean|null>(null)
+  const [bookmarkBusy,setBookmarkBusy]=useState(false)
+  const [bookmarkMsg,setBookmarkMsg]=useState('')
   const [relatedPosts,setRelatedPosts]=useState<RelatedPost[]>([])
   const [relatedLoading,setRelatedLoading]=useState(true)
   const [reportOpen,setReportOpen]=useState(false)
@@ -155,6 +164,27 @@ export default function PostContent({ initialPost }: { initialPost?: any }) {
     return ()=>{active=false}
   },[postId,isMagazine,post?.category,post?.region,edition])
 
+  useEffect(()=>setCommentLimit(prefs.commentsPerPage),[postId,prefs.commentsPerPage])
+  const memberIds=useMemo(()=>[post?.user_id,...comments.slice(0,commentLimit).map(c=>c.user_id)],[post?.user_id,comments,commentLimit])
+  useEffect(()=>{let active=true;if(!isMagazine&&post?.type==='community'&&prefs.showLevels)publicMemberActivities(supabase,memberIds).then(data=>{if(active)setActivities(data)});else setActivities({});return()=>{active=false}},[isMagazine,post?.type,memberIds,prefs.showLevels,supabase])
+  useEffect(()=>{
+    if(!authReady)return
+    let active=true
+    setBookmarked(null);setBookmarkMsg('')
+    if(!user){setBookmarked(false);return}
+    supabase.from('bookmarks').select('id').eq('user_id',user.id).eq('post_id',postId).maybeSingle().then(({data,error})=>{if(active){setBookmarked(error?null:!!data);if(error)setBookmarkMsg('저장 상태를 확인하지 못했습니다.')}})
+    return()=>{active=false}
+  },[authReady,user?.id,postId,supabase])
+  async function toggleBookmark(){
+    if(!user){router.push(authPath);return}
+    if(bookmarked===null||bookmarkBusy)return
+    setBookmarkBusy(true);setBookmarkMsg('')
+    try{
+      const {error}=bookmarked?await supabase.from('bookmarks').delete().eq('post_id',postId).eq('user_id',user.id):await supabase.from('bookmarks').insert({post_id:postId,user_id:user.id})
+      if(error)throw error
+      setBookmarked(!bookmarked);setBookmarkMsg(bookmarked?'저장을 취소했습니다.':'마이페이지에 저장했습니다.')
+    }catch{setBookmarkMsg('저장 상태를 변경하지 못했습니다. 다시 시도해 주세요.')}finally{setBookmarkBusy(false)}
+  }
   const authPath=`/auth?next=${encodeURIComponent(`/post/${postId}`)}`
   async function handleLike(){
     if(!user){router.push(authPath);return}
@@ -211,7 +241,6 @@ export default function PostContent({ initialPost }: { initialPost?: any }) {
   if(loading)return <div className="mag-wrap article-page"><p className="article-related-loading">불러오는 중...</p></div>
   if(!post)return <div className="mag-wrap article-page"><p>게시글을 찾을 수 없습니다.</p></div>
   const author=post.users?.nickname||(isMagazine?'이동네':'이동네 회원')
-  const authorAvatar=AVATAR_EMOJI[post.users?.avatar_animal]||'🐻'
   const displayCategory=isMagazine?post.category:communityPostCategory(post)
   const isPromotion=!isMagazine&&displayCategory==='promo'
   const categoryLabel=isMagazine?(CATEGORY_LABELS[post.category]||post.category):(communityCategory(displayCategory).key==='all'?(CATEGORY_LABELS[displayCategory]||displayCategory):communityCategory(displayCategory).label)
@@ -236,8 +265,8 @@ export default function PostContent({ initialPost }: { initialPost?: any }) {
             {deck.remainder&&<details className="article-deck-more"><summary>부제목 전체 보기</summary><p>{deck.remainder}</p></details>}
             <div className="article-byline">
               <div className="article-author">
-                {isMagazine&&author==='이동네'?<img src="/logo.svg" width="65" height="27" alt="이동네"/>:<span className="article-avatar">{authorAvatar}</span>}
-                <div>{!(isMagazine&&author==='이동네')&&<strong>{author}</strong>}<time dateTime={post.created_at}>{date}</time></div>
+                {isMagazine&&author==='이동네'?<img src="/logo.svg" width="65" height="27" alt="이동네"/>:prefs.showAvatars?<MemberAvatar animal={post.users?.avatar_animal}/>:null}
+                <div>{!(isMagazine&&author==='이동네')&&<strong className="member-author-inline">{author}{!isMagazine&&prefs.showLevels&&activities[post.user_id]&&<MemberBadge points={activityPoints(activities[post.user_id])}/>}</strong>}<time dateTime={post.created_at}>{date}</time></div>
               </div>
               <div className="article-meta-actions">
                 <a href="#article-comments" className="article-comment-jump"><Bubble/><span>{commentLabel}{(commentsLoading||commentsError)?'':` ${comments.length}`}</span></a>
@@ -261,8 +290,10 @@ export default function PostContent({ initialPost }: { initialPost?: any }) {
           <div className="article-engagement">
             <button type="button" onClick={handleLike} disabled={likeLoading||!authReady} aria-pressed={liked} className={`article-engagement-button ${liked?'liked':''}`}><Heart filled={liked}/> 좋아요 {likeCount===null?'':likeCount}</button>
             <a href="#article-comments" className="article-engagement-button"><Bubble/> {commentLabel} {(commentsLoading||commentsError)?'':comments.length}</a>
+            <button type="button" className="article-engagement-button" onClick={toggleBookmark} disabled={!authReady||bookmarkBusy||bookmarked===null} aria-pressed={bookmarked===true}>{bookmarked?"★ 저장됨":"☆ 저장"}</button>
             <ShareTools id={postId} title={primary.headline}/>
           </div>
+          {bookmarkMsg&&<p className="member-note" role="status">{bookmarkMsg}</p>}
           {isMagazine&&<SocialFollow variant="strip"/>}
         </article>
 
@@ -271,10 +302,11 @@ export default function PostContent({ initialPost }: { initialPost?: any }) {
           <form onSubmit={handleComment} className="article-comment-form">
             {!authReady?<p>로그인 상태를 확인하고 있습니다.</p>:user?<><label className="sr-only" htmlFor="article-comment">댓글 내용</label><textarea id="article-comment" value={commentText} onChange={e=>setCommentText(e.target.value)} placeholder="의견을 남겨보세요." maxLength={2000} rows={3}/><div><span>{commentText.length}/2000</span><button type="submit" disabled={!commentText.trim()||commentLoading} className="community-primary">{commentLoading?'작성 중...':commentLabel+' 작성'}</button></div></>:<div className="article-comment-signin"><div><strong>{commentLabel}을 남겨보세요</strong><p>로그인하고 이웃들과 이야기하세요.</p></div><Link href={authPath} className="community-primary">로그인</Link></div>}
           </form>
-          {commentsLoading?<p className="article-comment-empty">댓글을 불러오는 중입니다.</p>:commentsError?<div className="article-comment-empty">댓글을 불러오지 못했습니다. <button onClick={fetchComments} type="button" className="community-text-link">다시 불러오기</button></div>:comments.length===0?<p className="article-comment-empty">아직 {commentLabel}이 없어요. 첫 {commentLabel}을 남겨보세요.</p>:comments.map(comment=><div key={comment.id} className="article-comment">
-            <span className="article-avatar">{AVATAR_EMOJI[comment.users?.avatar_animal]||'🐻'}</span>
-            <div><div className="article-comment-meta"><strong>{comment.users?.nickname||'이동네 회원'}</strong><time dateTime={comment.created_at}>{relativeDate(comment.created_at)}</time></div><p>{comment.content}</p></div>
+          {commentsLoading?<p className="article-comment-empty">댓글을 불러오는 중입니다.</p>:commentsError?<div className="article-comment-empty">댓글을 불러오지 못했습니다. <button onClick={fetchComments} type="button" className="community-text-link">다시 불러오기</button></div>:comments.length===0?<p className="article-comment-empty">아직 {commentLabel}이 없어요. 첫 {commentLabel}을 남겨보세요.</p>:comments.slice(0,commentLimit).map(comment=><div key={comment.id} className="article-comment">
+            {prefs.showAvatars&&<MemberAvatar animal={comment.users?.avatar_animal}/>}
+            <div><div className="article-comment-meta"><strong className="member-author-inline">{comment.users?.nickname||'이동네 회원'}{!isMagazine&&prefs.showLevels&&activities[comment.user_id]&&<MemberBadge points={activityPoints(activities[comment.user_id])}/>}</strong><time dateTime={comment.created_at}>{relativeDate(comment.created_at)}</time></div><p>{comment.content}</p></div>
           </div>)}
+          {!commentsLoading&&!commentsError&&comments.length>commentLimit&&<button type="button" className="member-secondary" onClick={()=>setCommentLimit(n=>n+prefs.commentsPerPage)}>댓글 더 보기 ({Math.min(commentLimit,comments.length)}/{comments.length})</button>}
         </section>
 
         <div className="article-bottom-navigation"><Link href={backLink} className="community-outline">← {isMagazine?'기사 더 보기':'게시판으로'}</Link>{!isMagazine&&<Link href={editionHref('/write',edition,{category:communityCategory(displayCategory).key==='all'?undefined:displayCategory})} className="community-primary">글쓰기</Link>}</div>
