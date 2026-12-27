@@ -13,6 +13,7 @@ export default function PrivacyPage() {
           <p>이동네(edongne.com)는 서비스 이용 시 다음의 개인정보를 수집합니다:</p>
           <ul className="list-disc pl-5 mt-1 space-y-1">
             <li>소셜 로그인 시: 이름, 이메일, 프로필 사진</li>
+            <li>프로필 설정 시: 별도로 등록하는 사진은 닉네임과 함께 게시판 등에 공개됩니다.</li>
             <li>서비스 이용 시: 작성 게시물, 댓글, 접속 기록</li>
             <li>업체 등록 시: 업체명, 전화번호, 이메일, 주소, 업체 이미지</li>
             <li>문의 시: 이름, 이메일, 전화번호, 문의 내용</li>

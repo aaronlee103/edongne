@@ -53,7 +53,7 @@ export async function GET(request: Request) {
             email: user.email || user.user_metadata?.email || '',
             nickname,
             role: 'user',
-            avatar_animal: 'bear',
+            avatar_animal: 'dog',
           })
         }
       }
