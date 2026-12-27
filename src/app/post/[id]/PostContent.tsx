@@ -1,6 +1,7 @@
 'use client'
 
 import Link from 'next/link'
+import SocialFollow from '@/components/layout/SocialFollow'
 import EditorialImage from '@/components/EditorialImage'
 import { useState, useEffect, useMemo } from 'react'
 import { useParams, useRouter } from 'next/navigation'
@@ -262,6 +263,7 @@ export default function PostContent({ initialPost }: { initialPost?: any }) {
             <a href="#article-comments" className="article-engagement-button"><Bubble/> {commentLabel} {(commentsLoading||commentsError)?'':comments.length}</a>
             <ShareTools id={postId} title={primary.headline}/>
           </div>
+          {isMagazine&&<SocialFollow variant="strip"/>}
         </article>
 
         <section id="article-comments" className="article-comments">

@@ -281,3 +281,58 @@ body {
 .site-footer{color:#1b1b1a;border-top:2px solid #1b1b1a}.footer-newsletter{background:#f5f4ee}.footer-newsletter-inner{display:flex;align-items:center;justify-content:space-between;gap:20px;padding-top:25px;padding-bottom:25px;flex-wrap:wrap}.footer-newsletter h3{font-size:21px;letter-spacing:-.04em}.footer-newsletter p{color:#60625b;margin-bottom:0}.footer-subscribe{flex:0 1 380px}.footer-subscribe input{background:#fff;min-height:42px}.footer-subscribe button{min-height:42px}.footer-links{padding-top:34px;padding-bottom:28px}.footer-columns h4{color:#1b1b1a;font-weight:750}.footer-columns ul,.footer-columns p,.footer-columns a{color:#65675f}.footer-columns a:hover{color:#bc361d}.site-footer :focus-visible{outline:2px solid #bc361d;outline-offset:3px}@media(max-width:640px){.footer-newsletter-inner{gap:14px;padding-top:20px;padding-bottom:20px}.footer-subscribe{flex:1 1 100%}.footer-links{padding-top:25px}.footer-columns{gap:20px}}
 
 .article-deck{font-size:clamp(16px,1.6vw,20px);line-height:1.65;color:#61615d;word-break:keep-all;overflow-wrap:anywhere;margin-top:15px}.article-deck-more{font-size:14px;color:#666;margin-top:8px}.article-deck-more summary{cursor:pointer;text-decoration:underline;text-underline-offset:3px}.article-deck-more p{margin-top:8px;line-height:1.65}.article-magazine .article-heading h1{font-size:clamp(29px,3.15vw,44px);word-break:keep-all;text-wrap:balance}
+
+/* Social discovery — lightweight, native links; no third-party widgets. */
+.mag-top-social-actions{display:flex;align-items:center;gap:20px;min-width:0}
+.social-header{display:flex;align-items:center;gap:3px;padding-right:15px;border-right:1px solid #e1e1dc}
+.social-header a{display:grid;place-items:center;width:32px;height:32px;color:#252523;border-radius:4px}
+.social-header a:hover,.social-header a:focus-visible{background:#f5f4ee;color:#be371d}
+.social-header svg{width:17px;height:17px}
+.social-follow{color:#1b1b1a;word-break:keep-all;line-height:1.45}
+.social-follow h2{font-size:clamp(20px,1.8vw,25px);line-height:1.25;font-weight:800;letter-spacing:-.045em}
+.social-follow-copy p{font-size:13px;color:#62645d;margin-top:7px;line-height:1.55}
+.social-follow-links{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;min-width:0}
+.social-follow-link{display:flex;align-items:center;gap:10px;min-height:66px;padding:12px;background:#fff;border:1px solid #dfdfd8;border-radius:5px;text-decoration:none;transition:border-color .15s,background-color .15s,color .15s;min-width:0}
+.social-follow-icon{display:grid;place-items:center;width:36px;height:36px;background:#1b1b1a;color:#fff;border-radius:50%;flex:0 0 36px}
+.social-follow-label{min-width:0;flex:1}
+.social-follow-label strong{display:block;font-size:14px;font-weight:750;letter-spacing:-.02em}
+.social-follow-label small{display:block;color:#62645d;font-size:12px;margin-top:3px;line-height:1.4}
+.social-follow-arrow{font-size:17px;line-height:1;color:#6c6c64}
+.social-follow-link:hover{border-color:#be371d;background:#fffaf7;color:#be371d}
+.social-follow-link:hover .social-follow-icon{background:#be371d}
+.social-follow-link:focus-visible,.social-header a:focus-visible{outline:2px solid #be371d;outline-offset:3px}
+.social-follow--strip{padding:22px;background:#f5f4ee;border-top:2px solid #1b1b1a;margin:32px 0;display:grid;grid-template-columns:minmax(190px,.8fr) minmax(0,2fr);align-items:center;gap:24px}
+.footer-social{padding:30px 0}
+.social-follow--footer .social-follow-copy{margin-bottom:18px}
+.social-follow--footer .social-follow-links{grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.social-follow--compact{padding:18px;border:1px solid #e1e1dc;background:#f5f4ee;border-top:2px solid #1b1b1a}
+.social-follow--compact h2{font-size:19px}
+.social-follow--compact .social-follow-links{grid-template-columns:1fr;gap:7px;margin-top:14px}
+.social-follow--compact .social-follow-link{min-height:44px;padding:7px 10px}
+.social-follow--compact .social-follow-icon{width:28px;height:28px;flex-basis:28px}
+.social-follow--compact .social-follow-icon svg{width:15px;height:15px}
+.article-main .social-follow--strip{grid-template-columns:1fr;gap:15px;margin:24px 0 0}
+.article-main .social-follow--strip h2{font-size:21px}
+.mag-photo.feature-image{aspect-ratio:16/9;background:white}
+@media(max-width:1050px){
+  .social-follow--strip{grid-template-columns:1fr;gap:14px}
+  .social-follow--footer .social-follow-links{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:700px){
+  .mag-topbar{height:auto;min-height:43px}
+  .mag-top-tagline{display:none}
+  .mag-top-social-actions{width:100%;justify-content:space-between;gap:8px}
+  .social-header{gap:1px;border-right:0;padding-right:0}
+  .social-header a{width:40px;height:40px}
+  .mag-toplinks{gap:10px;white-space:nowrap}
+  .social-follow--strip{margin:24px 0;padding:17px 14px}
+  .social-follow-links,.social-follow--footer .social-follow-links{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .social-follow--strip .social-follow-links{grid-template-columns:1fr}
+  .social-follow-link{gap:8px;padding:10px;min-height:60px}
+  .social-follow-icon{width:32px;height:32px;flex-basis:32px}
+  .social-follow-icon svg{width:17px;height:17px}
+  .social-follow-label strong{font-size:13px}
+  .social-follow-label small{font-size:11px}
+  .footer-social{padding:22px 0}
+}
+@media(max-width:360px){.social-follow--footer .social-follow-links{grid-template-columns:1fr}.social-header a{width:34px}.mag-toplinks{gap:7px}}

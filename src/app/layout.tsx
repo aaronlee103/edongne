@@ -1,6 +1,7 @@
 import type { Metadata } from 'next'
 import { cookies, headers } from 'next/headers'
 import './globals.css'
+import { SOCIAL_CHANNELS } from '@/lib/social'
 import SiteChrome from '@/components/layout/SiteChrome'
 import GoogleAnalytics from '@/components/GoogleAnalytics'
 import PageTracker from '@/components/PageTracker'
@@ -133,10 +134,7 @@ export default async function RootLayout({
           width: 180,
           height: 180,
         },
-        sameAs: [
-          'https://www.facebook.com/edongne',
-          'https://www.instagram.com/edongne',
-        ],
+        sameAs: SOCIAL_CHANNELS.map(channel => channel.href),
       },
       {
         '@type': 'WebSite',
