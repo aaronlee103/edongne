@@ -40,3 +40,12 @@
 .member-level-list{margin-top:12px}.member-level-list>div{display:grid;grid-template-columns:135px 1fr auto;gap:16px;align-items:center;border-bottom:1px solid #e3e0d9;padding:15px 0}.member-level-list .member-level-badge{justify-self:start}.member-level-list strong{font-size:15px}.member-level-list p{font-size:13px;color:#706d66;margin-top:4px}.member-level-list>div>span:last-child{font-size:14px;font-weight:700;white-space:nowrap}
 .member-dashboard :focus-visible,.member-guide :focus-visible,.member-level-badge:focus-visible{outline:2px solid #a74128;outline-offset:3px}
 @media(max-width:680px){.member-dashboard,.member-guide{padding-top:22px;padding-bottom:45px}.member-heading{align-items:flex-start}.member-heading p{font-size:12px}.member-profile-hero{grid-template-columns:1fr;gap:20px;padding:18px}.member-progress{padding-left:0;padding-top:16px;border-left:0;border-top:1px solid #d9d4c8}.member-stats>div{padding:12px 10px}.member-stats span{font-size:11px}.member-stats strong{font-size:20px}.member-tabs{gap:18px}.member-tabs button{font-size:13px}.member-panel{padding:16px}.member-guide-hero{padding:20px;gap:12px}.member-level-list>div{grid-template-columns:100px 1fr;gap:8px}.member-level-list>div>span:last-child{grid-column:2}.member-level-list p{font-size:12px}.member-avatar-grid{gap:5px}.member-avatar-grid button{font-size:10px}.member-score-rules>div{padding:12px}.member-setting-row{gap:10px}.member-avatar-large{width:58px;height:58px}}
+
+
+.member-photo-editor{display:flex;align-items:center;gap:20px;margin:16px 0;flex-wrap:wrap}
+.member-photo-editor>div{display:flex;gap:8px;flex-wrap:wrap}
+.member-avatar-preview{width:88px;height:88px;border-radius:50%;object-fit:cover;border:1px solid #deded8}
+.member-photo-picker{position:relative;cursor:pointer;overflow:hidden;display:inline-flex;align-items:center;justify-content:center}
+.member-photo-picker input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer}
+.member-photo-picker:focus-within{outline:2px solid #c8452d;outline-offset:3px}
+.member-photo-picker:has(input:disabled){opacity:.5;cursor:not-allowed}
