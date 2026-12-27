@@ -1,334 +1,140 @@
 'use client'
 
 import Link from 'next/link'
-import { useState, useEffect, useCallback } from 'react'
+import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { createClient } from '@/lib/supabase-client'
+import { MemberAvatar, MemberBadge } from '@/components/MemberBadge'
+import { AVATAR_OPTIONS, activityPoints, levelProgress, type MemberActivity } from '@/lib/member-level'
+import { useMemberPreferences, saveMemberPreferences, DEFAULT_MEMBER_PREFERENCES, type MemberPreferences } from '@/lib/member-preferences'
+import { ownMemberActivity } from '@/lib/member-activity'
+import { communityTitle } from '@/lib/community'
 
-type Tab = 'posts' | 'comments' | 'bookmarks' | 'settings'
+const TABS = [['posts','내가 쓴 글'],['comments','내 댓글'],['bookmarks','저장한 글'],['profile','프로필'],['settings','환경설정']] as const
+type Tab=typeof TABS[number][0]
+const ROLE_LABEL:Record<string,string>={super:'슈퍼관리자',editor:'에디터',business:'업체회원',user:'일반회원'}
+const date=(s:string)=>new Intl.DateTimeFormat('ko-KR',{dateStyle:'medium',timeZone:'America/New_York'}).format(new Date(s))
+const LIMIT=30
 
-const AVATAR_OPTIONS: { key: string; emoji: string; label: string }[] = [
-  { key: 'bear', emoji: '🐻', label: '곰' },
-  { key: 'rabbit', emoji: '🐰', label: '토끼' },
-  { key: 'fox', emoji: '🦊', label: '여우' },
-  { key: 'cat', emoji: '🐱', label: '고양이' },
-  { key: 'dog', emoji: '🐶', label: '강아지' },
-  { key: 'owl', emoji: '🦉', label: '부엉이' },
-  { key: 'penguin', emoji: '🐧', label: '펭귄' },
-  { key: 'deer', emoji: '🦌', label: '사슴' },
-]
+export default function MyPage(){
+  const router=useRouter()
+  const db=createClient()
+  const [tab,setTab]=useState<Tab>('posts')
+  const [profile,setProfile]=useState<any>(null)
+  const [loading,setLoading]=useState(true)
+  const [profileError,setProfileError]=useState(false)
+  const [activity,setActivity]=useState<MemberActivity|null>(null)
+  const [activityLoading,setActivityLoading]=useState(true)
+  const [nickname,setNickname]=useState('')
+  const [animal,setAnimal]=useState('dog')
+  const [saving,setSaving]=useState(false)
+  const [profileMsg,setProfileMsg]=useState('')
+  const prefs=useMemberPreferences()
+  const [draft,setDraft]=useState<MemberPreferences>(prefs)
+  const [settingsMsg,setSettingsMsg]=useState('')
+  const [rows,setRows]=useState<any[]>([])
+  const [listLoading,setListLoading]=useState(true)
+  const [listError,setListError]=useState(false)
+  const [limit,setLimit]=useState(LIMIT)
+  const [removeBusy,setRemoveBusy]=useState<string|null>(null)
+  const [listMsg,setListMsg]=useState('')
+  useEffect(()=>setDraft(prefs),[prefs])
 
-const AVATAR_EMOJI: Record<string, string> = Object.fromEntries(
-  AVATAR_OPTIONS.map((a) => [a.key, a.emoji])
-)
-
-const ROLE_LABEL: Record<string, string> = {
-  super: '슈퍼관리자',
-  editor: '에디터',
-  business: '업체회원',
-  user: '일반회원',
-}
-
-export default function MyPage() {
-  const router = useRouter()
-  const supabase = createClient()
-  const [tab, setTab] = useState<Tab>('posts')
-  const [loading, setLoading] = useState(true)
-  const [profile, setProfile] = useState<any>(null)
-  const [authUser, setAuthUser] = useState<any>(null)
-
-  // Settings state
-  const [nickname, setNickname] = useState('')
-  const [avatarAnimal, setAvatarAnimal] = useState('bear')
-  const [saving, setSaving] = useState(false)
-  const [saveMsg, setSaveMsg] = useState('')
-  const [nicknameError, setNicknameError] = useState('')
-
-  // Tab content
-  const [myPosts, setMyPosts] = useState<any[]>([])
-  const [myComments, setMyComments] = useState<any[]>([])
-  const [myBookmarks, setMyBookmarks] = useState<any[]>([])
-
-  const loadTabData = useCallback(async (t: Tab, userId: string) => {
-    if (!userId) return
-
-    if (t === 'posts') {
-      const { data } = await supabase
-        .from('posts')
-        .select('id, title, category, created_at, views')
-        .eq('user_id', userId)
-        .order('created_at', { ascending: false })
-        .limit(30)
-      if (data) setMyPosts(data)
+  useEffect(()=>{
+    let active=true
+    async function load(){
+      try{
+        const {data:{user},error:authError}=await db.auth.getUser()
+        if(!active)return
+        if(!user){if(authError&&authError.name!=='AuthSessionMissingError'){setProfileError(true);return}router.replace('/auth?next=%2Fmypage');return}
+        const {data,error}=await db.from('users').select('id,nickname,avatar_animal,role,created_at,email').eq('id',user.id).single()
+        if(!active)return
+        if(error||!data){setProfileError(true);return}
+        setProfile(data);setNickname(data.nickname||'');setAnimal(data.avatar_animal||'dog')
+        setLoading(false)
+        const a=await ownMemberActivity(db,user.id)
+        if(active){setActivity(a);setActivityLoading(false)}
+      }catch{if(active)setProfileError(true)}finally{if(active)setLoading(false)}
     }
+    load();return()=>{active=false}
+  },[db,router])
 
-    if (t === 'comments') {
-      const { data } = await supabase
-        .from('comments')
-        .select('id, content, created_at, post:posts(id, title)')
-        .eq('user_id', userId)
-        .order('created_at', { ascending: false })
-        .limit(30)
-      if (data) setMyComments(data)
+  useEffect(()=>{
+    if(!profile?.id||tab==='profile'||tab==='settings')return
+    let active=true
+    setListLoading(true);setListError(false);setRows([]);setListMsg('')
+    async function load(){
+      try{
+        const id=profile.id
+        const query=tab==='posts'?db.from('posts').select('id,title,category,created_at,views').eq('user_id',id):
+          tab==='comments'?db.from('comments').select('id,content,created_at,post:posts(id,title)').eq('user_id',id):
+          db.from('bookmarks').select('id,created_at,post:posts(id,title,category)').eq('user_id',id)
+        const {data,error}=await query.order('created_at',{ascending:false}).limit(limit+1)
+        if(active){setRows(data||[]);setListError(!!error)}
+      }catch{if(active)setListError(true)}finally{if(active)setListLoading(false)}
     }
+    load();return()=>{active=false}
+  },[db,profile?.id,tab,limit])
 
-    if (t === 'bookmarks') {
-      const { data } = await supabase
-        .from('bookmarks')
-        .select('id, created_at, post:posts(id, title, category, created_at)')
-        .eq('user_id', userId)
-        .order('created_at', { ascending: false })
-        .limit(30)
-      if (data) setMyBookmarks(data)
-    }
-  }, [supabase])
-
-  useEffect(() => {
-    async function loadProfile() {
-      setLoading(true)
-      const { data: { user } } = await supabase.auth.getUser()
-      if (!user) {
-        router.push('/auth')
-        return
-      }
-      setAuthUser(user)
-
-      const { data: prof } = await supabase
-        .from('users')
-        .select('*')
-        .eq('id', user.id)
-        .single()
-
-      if (prof) {
-        setProfile(prof)
-        setNickname(prof.nickname)
-        setAvatarAnimal(prof.avatar_animal || 'bear')
-      }
-
-      setLoading(false)
-      loadTabData('posts', user.id)
-    }
-
-    loadProfile()
-  }, [])
-
-  function handleTabChange(t: Tab) {
-    setTab(t)
-    if (authUser) {
-      if (t === 'posts' && myPosts.length === 0) {
-        loadTabData(t, authUser.id)
-      } else if (t === 'comments' && myComments.length === 0) {
-        loadTabData(t, authUser.id)
-      } else if (t === 'bookmarks' && myBookmarks.length === 0) {
-        loadTabData(t, authUser.id)
-      }
-    }
+  async function saveProfile(e:React.FormEvent){
+    e.preventDefault()
+    const name=nickname.trim()
+    if(!profile||!name||saving)return
+    setSaving(true);setProfileMsg('')
+    try{
+      const {data,error:duplicateError}=await db.from('users').select('id').eq('nickname',name).neq('id',profile.id).limit(1)
+      if(duplicateError)throw duplicateError
+      if(data?.length){setProfileMsg('이미 사용 중인 닉네임입니다.');return}
+      const {data:updated,error}=await db.from('users').update({nickname:name,avatar_animal:animal}).eq('id',profile.id).select('id,nickname,avatar_animal').single()
+      if(error||!updated)throw error||new Error('update failed')
+      setProfile((p:any)=>({...p,...updated}));setProfileMsg('프로필을 저장했습니다.')
+    }catch{setProfileMsg('저장하지 못했습니다. 잠시 후 다시 시도해 주세요.')}finally{setSaving(false)}
   }
-
-  async function checkNicknameDuplicate(name: string): Promise<boolean> {
-    if (!authUser) return false
-    const trimmed = name.trim()
-    if (!trimmed) return false
-
-    // If nickname hasn't changed, no need to check
-    if (trimmed === profile?.nickname) return false
-
-    const { data, error } = await supabase
-      .from('users')
-      .select('id')
-      .eq('nickname', trimmed)
-      .neq('id', authUser.id)
-      .limit(1)
-
-    if (error) return false
-    return data && data.length > 0
+  async function removeBookmark(id:string){
+    if(!profile||removeBusy)return
+    setRemoveBusy(id);setListMsg('')
+    try{
+      const {error}=await db.from('bookmarks').delete().eq('id',id).eq('user_id',profile.id)
+      if(error)throw error
+      setRows(r=>r.filter(b=>b.id!==id));setListMsg('저장한 글에서 삭제했습니다.')
+    }catch{setListMsg('삭제하지 못했습니다. 다시 시도해 주세요.')}finally{setRemoveBusy(null)}
   }
-
-  async function handleSave() {
-    if (!authUser || !nickname.trim()) return
-    setSaving(true)
-    setSaveMsg('')
-    setNicknameError('')
-
-    // Check for duplicate nickname
-    const isDuplicate = await checkNicknameDuplicate(nickname)
-    if (isDuplicate) {
-      setNicknameError('이미 사용 중인 닉네임입니다.')
-      setSaving(false)
-      return
-    }
-
-    const { error } = await supabase
-      .from('users')
-      .update({ nickname: nickname.trim(), avatar_animal: avatarAnimal })
-      .eq('id', authUser.id)
-    if (error) {
-      setSaveMsg('저장 실패: ' + error.message)
-    } else {
-      setSaveMsg('저장되었습니다!')
-      setProfile((prev: any) => ({ ...prev, nickname: nickname.trim(), avatar_animal: avatarAnimal }))
-      setTimeout(() => setSaveMsg(''), 2000)
-    }
-    setSaving(false)
-  }
-
-  if (loading) {
-    return (
-      <div className="mag-wrap service-page service-narrow member-page">
-        <p className="text-center text-muted py-12">불러오는 중...</p>
+  if(loading)return <main className="mag-wrap member-dashboard"><p className="member-note" role="status">내 동네를 불러오는 중입니다…</p></main>
+  if(profileError||!profile)return <main className="mag-wrap member-dashboard"><h1>마이페이지</h1><p>회원 정보를 불러오지 못했습니다.</p><button className="member-secondary" onClick={()=>window.location.reload()}>다시 시도</button></main>
+  const progress=activity?levelProgress(activityPoints(activity)):null
+  return <main className="mag-wrap member-dashboard">
+    <header className="member-heading"><div><h1>내 동네</h1><p>나의 활동과 관심사를 한곳에서 관리하세요.</p></div><Link href="/board" className="member-secondary">커뮤니티로 →</Link></header>
+    <section className="member-profile-hero">
+      <div className="member-profile-person"><MemberAvatar animal={profile.avatar_animal} large/><div><h2>{profile.nickname}님, 반가워요.</h2><p>{ROLE_LABEL[profile.role]||'회원'} · {date(profile.created_at)} 가입</p>{progress&&<MemberBadge points={progress.points} withName/>}</div></div>
+      <div className="member-progress">
+        <div className="member-progress-title"><strong>나의 동네 레벨</strong><Link href="/levels">레벨 안내 →</Link></div>
+        {progress?<><div className="member-point-line"><span>{progress.current.name}</span><strong>{progress.points.toLocaleString('ko-KR')} <small>P</small></strong></div><div className="member-progress-track" role="progressbar" aria-label="다음 레벨까지 진행률" aria-valuenow={progress.percent} aria-valuemin={0} aria-valuemax={100}><span style={{width:progress.percent+'%',background:progress.current.color}}/></div><p>{progress.next?<>다음 레벨 <b>{progress.next.name}</b>까지 {progress.remaining.toLocaleString('ko-KR')} P</>:'최고 레벨에 도달했어요!'}</p></>:<p role="status">{activityLoading?'활동 기록을 확인하고 있어요.':'활동 점수를 불러오지 못했습니다. 잠시 후 다시 방문해 주세요.'}</p>}
       </div>
-    )
-  }
-
-  if (!profile) {
-    return (
-      <div className="mag-wrap service-page service-narrow member-page">
-        <p className="text-center text-muted py-12">프로필을 불러올 수 없습니다.</p>
-      </div>
-    )
-  }
-
-  return (
-    <div className="mag-wrap service-page service-narrow member-page">
-      {/* 프로필 */}
-      <div className="flex items-center gap-4 mb-8 pb-6 border-b border-border">
-        <div className="w-16 h-16 rounded-full bg-gray-100 flex items-center justify-center text-2xl">
-          {AVATAR_EMOJI[profile.avatar_animal] || '🐻'}
-        </div>
-        <div>
-          <h1 className="text-xl font-bold">{profile.nickname}</h1>
-          <p className="text-sm text-muted">
-            {ROLE_LABEL[profile.role] || profile.role} ·{' '}
-            {new Date(profile.created_at).toLocaleDateString('ko-KR', { year: 'numeric', month: 'long' })} 가입
-          </p>
-          <p className="text-xs text-muted mt-0.5">{profile.email}</p>
-        </div>
-      </div>
-
-      {/* 탭 */}
-      <div className="flex gap-4 mb-6 border-b border-border">
-        {([
-          ['posts', '내 글'],
-          ['comments', '내 댓글'],
-          ['bookmarks', '북마크'],
-          ['settings', '설정'],
-        ] as [Tab, string][]).map(([key, label]) => (
-          <button
-            key={key}
-            onClick={() => handleTabChange(key)}
-            className={`pb-3 text-sm font-medium border-b-2 transition-colors ${
-              tab === key ? 'border-black text-primary' : 'border-transparent text-muted hover:text-primary'
-            }`}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
-
-      {/* 내 글 */}
-      {tab === 'posts' && (
-        <div className="space-y-3">
-          {myPosts.length === 0 ? (
-            <p className="text-sm text-muted">아직 작성한 글이 없습니다.</p>
-          ) : myPosts.map((p) => (
-            <Link key={p.id} href={`/post/${p.id}`} className="block py-3 border-b border-border hover:bg-gray-50 -mx-2 px-2 rounded">
-              <p className="text-sm font-medium">{p.title}</p>
-              <p className="text-xs text-muted mt-1">
-                {new Date(p.created_at).toLocaleDateString('ko-KR')} · 조회 {p.views}
-              </p>
-            </Link>
-          ))}
-        </div>
-      )}
-
-      {/* 내 댓글 */}
-      {tab === 'comments' && (
-        <div className="space-y-3">
-          {myComments.length === 0 ? (
-            <p className="text-sm text-muted">아직 작성한 댓글이 없습니다.</p>
-          ) : myComments.map((c) => (
-            <Link key={c.id} href={`/post/${c.post?.id}`} className="block py-3 border-b border-border hover:bg-gray-50 -mx-2 px-2 rounded">
-              <p className="text-sm">{c.content}</p>
-              <p className="text-xs text-muted mt-1">
-                {c.post?.title && <span className="text-gray-500">"{c.post.title}"에 댓글 · </span>}
-                {new Date(c.created_at).toLocaleDateString('ko-KR')}
-              </p>
-            </Link>
-          ))}
-        </div>
-      )}
-
-      {/* 북마크 */}
-      {tab === 'bookmarks' && (
-        <div className="space-y-3">
-          {myBookmarks.length === 0 ? (
-            <p className="text-sm text-muted">북마크한 글이 없습니다.</p>
-          ) : myBookmarks.map((b) => (
-            <Link key={b.id} href={`/post/${b.post?.id}`} className="block py-3 border-b border-border hover:bg-gray-50 -mx-2 px-2 rounded">
-              <p className="text-sm font-medium">{b.post?.title}</p>
-              <p className="text-xs text-muted mt-1">
-                {new Date(b.post?.created_at || b.created_at).toLocaleDateString('ko-KR')}
-              </p>
-            </Link>
-          ))}
-        </div>
-      )}
-
-      {/* 설정 */}
-      {tab === 'settings' && (
-        <div className="space-y-5">
-          <div>
-            <label className="block text-sm font-medium mb-1.5">닉네임 (활동명)</label>
-            <input
-              type="text"
-              value={nickname}
-              onChange={(e) => {
-                setNickname(e.target.value)
-                setNicknameError('')
-              }}
-              maxLength={20}
-              className={`w-full md:w-64 px-3 py-2 border rounded-lg text-sm focus:outline-none ${
-                nicknameError ? 'border-red-400 focus:border-red-500' : 'border-border focus:border-black'
-              }`}
-            />
-            {nicknameError ? (
-              <p className="text-xs text-red-500 mt-1">{nicknameError}</p>
-            ) : (
-              <p className="text-xs text-muted mt-1">커뮤니티에서 표시될 이름입니다</p>
-            )}
-          </div>
-          <div>
-            <label className="block text-sm font-medium mb-1.5">아바타</label>
-            <div className="grid grid-cols-4 gap-2 w-64">
-              {AVATAR_OPTIONS.map((a) => (
-                <button
-                  key={a.key}
-                  onClick={() => setAvatarAnimal(a.key)}
-                  className={`py-2 border rounded-lg transition-colors ${
-                    avatarAnimal === a.key ? 'border-black bg-gray-100' : 'border-border hover:bg-gray-50'
-                  }`}
-                >
-                  <span className="text-lg">{a.emoji}</span>
-                </button>
-              ))}
-            </div>
-          </div>
-          <div className="flex items-center gap-3 pt-2">
-            <button
-              onClick={handleSave}
-              disabled={saving || !nickname.trim()}
-              className="bg-black text-white px-5 py-2 rounded-full text-sm font-medium hover:bg-gray-800 transition-colors disabled:opacity-50"
-            >
-              {saving ? '저장 중...' : '저장'}
-            </button>
-            {saveMsg && (
-              <span className={`text-sm ${saveMsg.includes('실패') ? 'text-red-500' : 'text-green-600'}`}>
-                {saveMsg}
-              </span>
-            )}
-          </div>
-        </div>
-      )}
-    </div>
-  )
+    </section>
+    <div className="member-stats"><div><span>공개 커뮤니티 글</span><strong>{activity?activity.posts.toLocaleString('ko-KR'):'—'}</strong></div><div><span>공개 댓글·답변</span><strong>{activity?activity.comments.toLocaleString('ko-KR'):'—'}</strong></div><div><span>나의 활동 포인트</span><strong>{progress?progress.points.toLocaleString('ko-KR')+' P':'—'}</strong></div></div>
+    <nav className="member-tabs" aria-label="마이페이지 메뉴">{TABS.map(([key,label])=><button type="button" key={key} aria-current={tab===key?'page':undefined} className={tab===key?'selected':''} onClick={()=>{if(key!==tab){setTab(key);setLimit(LIMIT);setRows([]);setListLoading(true)}}}>{label}</button>)}</nav>
+    <section className="member-panel member-tab-panel">
+      {tab==='profile'?<form className="member-form" onSubmit={saveProfile}>
+        <h2>내 프로필</h2><p className="member-note">닉네임과 캐릭터는 커뮤니티에 표시됩니다.</p>
+        <label>닉네임<input value={nickname} onChange={e=>{setNickname(e.target.value);setProfileMsg('')}} maxLength={20} required/></label>
+        <div><strong>프로필 캐릭터</strong><div className="member-avatar-grid">{AVATAR_OPTIONS.map(a=><button type="button" key={a.key} aria-pressed={animal===a.key} onClick={()=>setAnimal(a.key)}><MemberAvatar animal={a.key} large/><span>{a.label}</span></button>)}</div></div>
+        <div><strong>이메일</strong><p className="member-note">{profile.email||'—'}</p></div><div className="member-form-actions"><button className="member-primary" type="submit" disabled={saving||!nickname.trim()}>{saving?'저장 중…':'프로필 저장'}</button><span role="status">{profileMsg}</span></div>
+      </form>:tab==='settings'?<form className="member-form" onSubmit={e=>{e.preventDefault();setSettingsMsg(saveMemberPreferences(draft)?'환경설정을 저장했습니다.':'이 브라우저에서 설정을 저장하지 못했습니다.')}}>
+        <h2>환경설정</h2><p className="member-note">현재 브라우저에 저장되는 게시판 표시 설정입니다.</p>
+        <div className="member-settings-list">
+          {([['showAvatars','프로필 캐릭터 표시','게시판과 댓글의 캐릭터를 표시합니다.'],['showLevels','동네 레벨 표시','글쓴이와 댓글 작성자의 레벨 배지를 표시합니다.'],['showPreviews','게시글 미리보기','게시판 제목 아래에 본문 일부를 보여줍니다.']] as const).map(([key,label,desc])=><label key={key} className="member-setting-row"><span><b>{label}</b><small>{desc}</small></span><input className="member-switch" type="checkbox" checked={draft[key]} onChange={e=>setDraft(d=>({...d,[key]:e.target.checked}))}/></label>)}
+          <label className="member-setting-row"><span><b>댓글 표시 개수</b><small>글 상세에서 처음 표시할 댓글 수</small></span><select value={draft.commentsPerPage} onChange={e=>setDraft(d=>({...d,commentsPerPage:Number(e.target.value) as MemberPreferences['commentsPerPage']}))}>{[10,25,50].map(n=><option key={n} value={n}>{n}개</option>)}</select></label>
+          <label className="member-setting-row"><span><b>게시판 기본 정렬</b><small>커뮤니티를 처음 열었을 때 정렬 방식</small></span><select value={draft.boardSort} onChange={e=>setDraft(d=>({...d,boardSort:e.target.value as MemberPreferences['boardSort']}))}><option value="latest">최신순</option><option value="replies">댓글 많은 순</option></select></label>
+        </div><div className="member-form-actions"><button type="submit" className="member-primary">환경설정 저장</button><button type="button" className="member-secondary" onClick={()=>{setDraft(DEFAULT_MEMBER_PREFERENCES);setSettingsMsg('기본값으로 되돌렸습니다. 저장을 눌러 적용하세요.')}}>기본값</button><span role="status">{settingsMsg}</span></div>
+      </form>:<>
+        <div className="member-panel-title"><h2>{TABS.find(t=>t[0]===tab)?.[1]}</h2>{tab==='posts'&&<Link href="/write" className="member-secondary">글쓰기</Link>}</div>
+        {listLoading?<p className="member-note" role="status">불러오는 중…</p>:listError?<p className="member-note">목록을 불러오지 못했습니다. 탭을 다시 열어 주세요.</p>:rows.length===0?<div className="member-empty"><MemberAvatar animal="dog" large/><strong>{tab==='posts'?'첫 동네 이야기를 남겨보세요.':tab==='comments'?'이웃에게 첫 댓글을 남겨보세요.':'관심 있는 글을 저장해 보세요.'}</strong><Link href="/board" className="member-secondary">커뮤니티 둘러보기</Link></div>:<div className="member-activity-list">{rows.slice(0,limit).map(row=>{
+          const post=tab==='posts'?row:row.post
+          const title=tab==='comments'?row.content:post?.title?communityTitle(post.title):'삭제되었거나 볼 수 없는 글'
+          return <div key={row.id} className="member-activity-row"><div>{post?.id?<Link href={'/post/'+post.id+(tab==='comments'?'#article-comments':'')}>{title}</Link>:<strong>{title}</strong>}<small>{date(row.created_at)}{tab==='comments'&&post?.title?' · '+communityTitle(post.title):tab==='posts'?' · 조회 '+(row.views||0):''}</small></div>{tab==='bookmarks'&&<button type="button" className="member-secondary" disabled={removeBusy!==null} onClick={()=>removeBookmark(row.id)}>{removeBusy===row.id?'삭제 중…':'저장 취소'}</button>}</div>
+        })}</div>}{!listLoading&&!listError&&rows.length>limit&&<button type="button" className="member-secondary" onClick={()=>setLimit(n=>n+LIMIT)}>더 보기</button>}{listMsg&&<p role="status" className="member-note">{listMsg}</p>}
+      </>}
+    </section>
+    <p className="member-note">포인트는 공개 커뮤니티 활동을 기준으로 계산됩니다. 업체홍보 제외. <Link href="/levels">레벨 안내</Link> · <Link href="/community-guidelines">운영정책</Link></p>
+  </main>
 }

@@ -40,6 +40,8 @@ export type CommunitySummary = {
   created_at: string
   image_url?: string | null
   author?: string | null
+  authorId?: string | null
+  authorAvatar?: string | null
   likes: number
   replies: number
 }

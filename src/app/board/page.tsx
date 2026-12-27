@@ -1,6 +1,10 @@
 'use client'
 
 import Link from 'next/link'
+import { MemberAvatar, MemberBadge } from '@/components/MemberBadge'
+import { useMemberPreferences, type MemberPreferences } from '@/lib/member-preferences'
+import { publicMemberActivities } from '@/lib/member-activity'
+import { activityPoints, type MemberActivity } from '@/lib/member-level'
 import SocialFollow from '@/components/layout/SocialFollow'
 import { useState, useEffect, useMemo, Suspense } from 'react'
 import { useSearchParams } from 'next/navigation'
@@ -25,7 +29,7 @@ function regionName(p: CommunitySummary) {
   const region = classifyEdition(p)
   return region === 'ny' ? '뉴욕' : region === 'nj' ? '뉴저지' : region === 'shared' ? '공통' : '지역 미분류'
 }
-function ThreadCard({ post }: {post: CommunitySummary}) {
+function ThreadCard({ post, activity, prefs }: {post: CommunitySummary; activity?:MemberActivity; prefs:MemberPreferences}) {
   const category = communityPostCategory(post)
   return <article className="community-thread">
     <div className="community-thread-main">
@@ -35,10 +39,10 @@ function ThreadCard({ post }: {post: CommunitySummary}) {
       </div>
       <Link prefetch={false} href={`/post/${post.id}`} className="community-thread-link">
         <h3>{communityTitle(post.title)}</h3>
-        {post.content && <p>{post.content.replace(/\s+/g,' ').slice(0, 190)}{post.content.length > 190 ? '…' : ''}</p>}
+        {prefs.showPreviews && post.content && <p>{post.content.replace(/\s+/g,' ').slice(0, 190)}{post.content.length > 190 ? '…' : ''}</p>}
       </Link>
       <div className="community-thread-meta">
-        <span>{post.author || '이동네 회원'}</span><span className="community-meta-dot">·</span><time dateTime={post.created_at}>{relativeDate(post.created_at)}</time>
+        <span className="member-author-inline">{prefs.showAvatars&&<MemberAvatar animal={post.authorAvatar}/>}<span>{post.author || '이동네 회원'}</span>{prefs.showLevels&&activity&&<MemberBadge points={activityPoints(activity)}/>}</span><span className="community-meta-dot">·</span><time dateTime={post.created_at}>{relativeDate(post.created_at)}</time>
         <Link prefetch={false} href={`/post/${post.id}#article-comments`} className="community-replies" aria-label={`댓글 ${post.replies}개`}><Bubble/><span>{post.replies}</span></Link>
         <span className="community-likes" aria-label={`좋아요 ${post.likes}개`}><Heart/><span>{post.likes}</span></span>
       </div>
@@ -73,6 +77,7 @@ function SideRail({ edition, posts, loading, error, category }: {edition:Edition
       <Link href="/community-guidelines" className="community-text-link block mt-4">커뮤니티 운영 안내 →</Link>
       <Link href={boardHref(edition,'promo')} className="community-text-link block mt-2">업체홍보 게시판 →</Link>
     </section>
+    <section className="community-rail-section member-rail"><MemberAvatar animal="dog" large/><h2>나의 동네 레벨</h2><p>이웃과 이야기를 나눌수록 동네 레벨이 올라가요.</p><Link href="/mypage" className="member-primary">내 동네 보기 →</Link><Link href="/levels" className="community-text-link">레벨 안내 →</Link></section>
     <SocialFollow variant="compact"/>
   </aside>
 }
@@ -93,6 +98,8 @@ function BoardContent() {
   const [search,setSearch] = useState('')
   const [sort,setSort] = useState<'latest'|'replies'|'unanswered'>('latest')
   const [limit,setLimit] = useState(PAGE_SIZE)
+  const prefs=useMemberPreferences()
+  const [activities,setActivities]=useState<Record<string,MemberActivity>>({})
 
   useEffect(()=>{
     let active = true
@@ -103,7 +110,7 @@ function BoardContent() {
       try {
         const supabase=createClient()
         const regionFilter=regionCode==='ny'?'region.eq.ny,region.eq.all,region.is.null':`region.eq.${regionCode},region.eq.all`
-        let query = supabase.from('posts').select('id,title,content,town,image_url,created_at,category,users(nickname),votes(value),comments(id)').eq('type','community').or('published.is.null,published.eq.true').or(regionFilter).order('created_at',{ascending:false}).limit(FETCH_LIMIT)
+        let query = supabase.from('posts').select('id,title,content,town,image_url,created_at,category,user_id,users(nickname,avatar_animal),votes(value),comments(id)').eq('type','community').or('published.is.null,published.eq.true').or(regionFilter).order('created_at',{ascending:false}).limit(FETCH_LIMIT)
         // Promotion-specific results use existing DB values. No schema changes.
         if(activeCategory==='promo') query=query.or('title.like.[업체홍보]%,title.like.[뉴욕] [업체홍보]%,title.like.[뉴저지] [업체홍보]%')
         else if(activeCategory!=='all') query=query.eq('category',communityStoredCategory(activeCategory))
@@ -113,7 +120,7 @@ function BoardContent() {
         if(error){setLoadError(true);return}
         setPosts((data||[]).map((p:any)=>({
           id:p.id,title:p.title,content:p.content,town:p.town,category:p.category,created_at:p.created_at,image_url:p.image_url,
-          author:p.users?.nickname||null,likes:p.votes?.filter((v:any)=>v.value===1).length||0,replies:p.comments?.length||0,
+          author:p.users?.nickname||null,authorId:p.user_id,authorAvatar:p.users?.avatar_animal,likes:p.votes?.filter((v:any)=>v.value===1).length||0,replies:p.comments?.length||0,
         })))
       } catch {
         if(active)setLoadError(true)
@@ -125,9 +132,11 @@ function BoardContent() {
     return ()=>{active=false}
   },[activeCategory,regionCode,retry])
 
-  useEffect(()=>{setLimit(PAGE_SIZE);setSearch('');setSort('latest')},[edition,activeCategory])
+  useEffect(()=>{setLimit(PAGE_SIZE);setSearch('');setSort(prefs.boardSort)},[edition,activeCategory,prefs.boardSort])
   const localPosts = useMemo(()=>posts.filter(p=>questionMatches(p,edition) && (activeCategory === 'promo' ? communityPostCategory(p) === 'promo' : communityPostCategory(p) !== 'promo')),[posts,edition,activeCategory])
   const visible = useMemo(()=>filterCommunity(localPosts,search,sort),[localPosts,search,sort])
+  const authorIds=useMemo(()=>visible.slice(0,limit).map(p=>p.authorId),[visible,limit])
+  useEffect(()=>{let active=true;if(prefs.showLevels&&authorIds.length)publicMemberActivities(createClient(),authorIds).then(data=>{if(active)setActivities(data)});else setActivities({});return()=>{active=false}},[authorIds,prefs.showLevels])
   const writeLink=editionHref('/write',edition,{category:activeCategory==='all'?undefined:activeCategory})
   const questionLink=editionHref('/write',edition,{category:'qna'})
 
@@ -156,7 +165,7 @@ function BoardContent() {
             </select>
           </div>
         </div>
-        {loading?<BoardSkeleton/>:loadError?<div className="community-empty"><h3>게시글을 불러오지 못했습니다.</h3><p>잠시 후 다시 시도해 주세요.</p><button type="button" className="community-outline" onClick={()=>setRetry(n=>n+1)}>다시 불러오기</button></div>:visible.length===0?<div className="community-empty"><div className="community-empty-symbol"><Bubble size={32}/></div><h3>{search?'검색 결과가 없습니다.':sort==='unanswered'?'답변이 없는 질문이 없습니다.':'아직 여기에 등록된 글이 없습니다.'}</h3><p>{search?'다른 단어로 검색해 보세요.':'이웃들에게 첫 이야기를 남겨보세요.'}</p>{search?<button type="button" className="community-outline" onClick={()=>setSearch('')}>검색 초기화</button>:<div className="community-empty-actions"><Link href={writeLink} className="community-primary">글쓰기</Link>{edition!=='all'&&<Link href={boardHref('all',activeCategory)} className="community-outline">전체 지역 보기</Link>}</div>}</div>:<div className="community-threads" role="feed" aria-label="게시글 목록">{visible.slice(0,limit).map(p=><ThreadCard key={p.id} post={p}/>)}</div>}
+        {loading?<BoardSkeleton/>:loadError?<div className="community-empty"><h3>게시글을 불러오지 못했습니다.</h3><p>잠시 후 다시 시도해 주세요.</p><button type="button" className="community-outline" onClick={()=>setRetry(n=>n+1)}>다시 불러오기</button></div>:visible.length===0?<div className="community-empty"><div className="community-empty-symbol"><Bubble size={32}/></div><h3>{search?'검색 결과가 없습니다.':sort==='unanswered'?'답변이 없는 질문이 없습니다.':'아직 여기에 등록된 글이 없습니다.'}</h3><p>{search?'다른 단어로 검색해 보세요.':'이웃들에게 첫 이야기를 남겨보세요.'}</p>{search?<button type="button" className="community-outline" onClick={()=>setSearch('')}>검색 초기화</button>:<div className="community-empty-actions"><Link href={writeLink} className="community-primary">글쓰기</Link>{edition!=='all'&&<Link href={boardHref('all',activeCategory)} className="community-outline">전체 지역 보기</Link>}</div>}</div>:<div className="community-threads" role="feed" aria-label="게시글 목록">{visible.slice(0,limit).map(p=><ThreadCard key={p.id} post={p} prefs={prefs} activity={p.authorId?activities[p.authorId]:undefined}/>)}</div>}
         {!loading&&!loadError&&visible.length>limit&&<button type="button" className="community-more" onClick={()=>setLimit(n=>n+PAGE_SIZE)}>이야기 더 보기 <span>↓</span></button>}
       </div>
       <SideRail edition={edition} posts={localPosts} loading={loading} error={loadError} category={activeCategory}/>

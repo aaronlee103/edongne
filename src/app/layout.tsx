@@ -1,6 +1,7 @@
 import type { Metadata } from 'next'
 import { cookies, headers } from 'next/headers'
 import './globals.css'
+import './member.css'
 import { SOCIAL_CHANNELS } from '@/lib/social'
 import SiteChrome from '@/components/layout/SiteChrome'
 import GoogleAnalytics from '@/components/GoogleAnalytics'
