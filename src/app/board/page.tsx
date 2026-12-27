@@ -42,7 +42,7 @@ function ThreadCard({ post, activity, prefs }: {post: CommunitySummary; activity
         {prefs.showPreviews && post.content && <p>{post.content.replace(/\s+/g,' ').slice(0, 190)}{post.content.length > 190 ? '…' : ''}</p>}
       </Link>
       <div className="community-thread-meta">
-        <span className="member-author-inline">{prefs.showAvatars&&<MemberAvatar animal={post.authorAvatar}/>}<span>{post.author || '이동네 회원'}</span>{prefs.showLevels&&activity&&<MemberBadge points={activityPoints(activity)}/>}</span><span className="community-meta-dot">·</span><time dateTime={post.created_at}>{relativeDate(post.created_at)}</time>
+        <span className="member-author-inline">{prefs.showAvatars&&<MemberAvatar path={post.authorAvatarPath}/>}<span>{post.author || '이동네 회원'}</span>{prefs.showLevels&&activity&&<MemberBadge points={activityPoints(activity)}/>}</span><span className="community-meta-dot">·</span><time dateTime={post.created_at}>{relativeDate(post.created_at)}</time>
         <Link prefetch={false} href={`/post/${post.id}#article-comments`} className="community-replies" aria-label={`댓글 ${post.replies}개`}><Bubble/><span>{post.replies}</span></Link>
         <span className="community-likes" aria-label={`좋아요 ${post.likes}개`}><Heart/><span>{post.likes}</span></span>
       </div>
@@ -110,7 +110,7 @@ function BoardContent() {
       try {
         const supabase=createClient()
         const regionFilter=regionCode==='ny'?'region.eq.ny,region.eq.all,region.is.null':`region.eq.${regionCode},region.eq.all`
-        let query = supabase.from('posts').select('id,title,content,town,image_url,created_at,category,user_id,users(nickname,avatar_animal),votes(value),comments(id)').eq('type','community').or('published.is.null,published.eq.true').or(regionFilter).order('created_at',{ascending:false}).limit(FETCH_LIMIT)
+        let query = supabase.from('posts').select('id,title,content,town,image_url,created_at,category,user_id,users(nickname,avatar_animal,avatar_path),votes(value),comments(id)').eq('type','community').or('published.is.null,published.eq.true').or(regionFilter).order('created_at',{ascending:false}).limit(FETCH_LIMIT)
         // Promotion-specific results use existing DB values. No schema changes.
         if(activeCategory==='promo') query=query.or('title.like.[업체홍보]%,title.like.[뉴욕] [업체홍보]%,title.like.[뉴저지] [업체홍보]%')
         else if(activeCategory!=='all') query=query.eq('category',communityStoredCategory(activeCategory))
@@ -120,7 +120,7 @@ function BoardContent() {
         if(error){setLoadError(true);return}
         setPosts((data||[]).map((p:any)=>({
           id:p.id,title:p.title,content:p.content,town:p.town,category:p.category,created_at:p.created_at,image_url:p.image_url,
-          author:p.users?.nickname||null,authorId:p.user_id,authorAvatar:p.users?.avatar_animal,likes:p.votes?.filter((v:any)=>v.value===1).length||0,replies:p.comments?.length||0,
+          author:p.users?.nickname||null,authorId:p.user_id,authorAvatar:p.users?.avatar_animal,authorAvatarPath:p.users?.avatar_path,likes:p.votes?.filter((v:any)=>v.value===1).length||0,replies:p.comments?.length||0,
         })))
       } catch {
         if(active)setLoadError(true)

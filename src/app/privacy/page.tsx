@@ -13,6 +13,8 @@ export default function PrivacyPage() {
           <p>이동네(edongne.com)는 서비스 이용 시 다음의 개인정보를 수집합니다:</p>
           <ul className="list-disc pl-5 mt-1 space-y-1">
             <li>소셜 로그인 시: 이름, 이메일, 프로필 사진</li>
+            <li>휴대전화 인증 서비스 이용 시: 미국 휴대전화 번호, 인증 상태, 번호 유형 및 지역번호 확인 결과</li>
+            <li>프로필 설정 시: 닉네임과 선택적으로 등록하는 공개 프로필 사진</li>
             <li>서비스 이용 시: 작성 게시물, 댓글, 접속 기록</li>
             <li>업체 등록 시: 업체명, 전화번호, 이메일, 주소, 업체 이미지</li>
             <li>문의 시: 이름, 이메일, 전화번호, 문의 내용</li>
@@ -23,7 +25,8 @@ export default function PrivacyPage() {
           <h2 className="text-lg font-semibold mb-2 text-gray-900">2. 개인정보의 이용 목적</h2>
           <p>수집된 개인정보는 다음 목적으로 이용됩니다:</p>
           <ul className="list-disc pl-5 mt-1 space-y-1">
-            <li>회원 식별 및 로그인 서비스 제공</li>
+            <li>회원 식별, 지역 가입 자격 확인 및 로그인 서비스 제공</li>
+            <li>휴대전화 번호는 로그인 및 가입 심사에 사용하며, 인증 번호를 회원 프로필이나 게시판에 공개하지 않습니다.</li>
             <li>커뮤니티 서비스 운영</li>
             <li>업체 디렉토리 서비스 운영</li>
             <li>문의 응대 및 고객 지원</li>
@@ -42,8 +45,7 @@ export default function PrivacyPage() {
         <section>
           <h2 className="text-lg font-semibold mb-2 text-gray-900">4. 개인정보의 제3자 제공</h2>
           <p>
-            이동네는 이용자의 개인정보를 원칙적으로 제3자에게 제공하지 않습니다.
-            다만, 법령에 의한 요청이 있는 경우 예외로 합니다.
+            이동네는 로그인·저장 및 보안 확인, 문자 인증과 번호 유형 확인을 위해 해당 서비스 제공업체(Supabase, Twilio, Cloudflare 등)에 필요한 정보를 처리하도록 할 수 있습니다. 이용자의 개인정보를 광고 목적으로 판매하지 않으며, 법령에 의한 요청 등이 있는 경우에는 예외로 합니다.
           </p>
         </section>
 
