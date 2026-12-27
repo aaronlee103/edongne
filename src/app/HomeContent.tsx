@@ -3,6 +3,7 @@
 import { splitEditorialHeadline, editorialDeckPreview } from '@/lib/article-presentation'
 
 import Link from 'next/link'
+import SocialFollow from '@/components/layout/SocialFollow'
 import EditorialImage from '@/components/EditorialImage'
 import { useState, useEffect } from 'react'
 import {
@@ -152,6 +153,7 @@ export default function HomeContent({posts,allPosts,questions,sponsors,edition,c
       {!lead&&!failed&&<p className="mag-no-results">아직 표시할 기사가 없습니다.</p>}
       <MarketStrip posts={allPosts} edition={edition}/>
       {edition==='all'&&<div className="mag-edition-block"><RegionCards edition="ny" posts={allPosts} exclude={shown}/><RegionCards edition="nj" posts={allPosts} exclude={shown}/></div>}
+      <SocialFollow/>
       <TownSection edition={edition}/>
       <div className="mag-service-grid"><Community edition={edition} questions={questions}/><Experts edition={edition} sponsors={sponsors}/></div>
       {sharedGuides.length>0&&<section className="mag-section"><Feed posts={sharedGuides} edition={edition} title="집을 위한 가이드"/></section>}

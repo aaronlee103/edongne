@@ -1,6 +1,7 @@
 'use client'
 
 import Link from 'next/link'
+import { SocialHeaderLinks } from './SocialFollow'
 import { useState, useEffect } from 'react'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import { createClient } from '@/lib/supabase-client'
@@ -50,10 +51,10 @@ export default function Header() {
   function submitSearch(e:React.FormEvent){e.preventDefault();if(!search.trim())return;router.push(editionHref('/',edition,{search:search.trim()}));setSearchOpen(false);setSearch('')}
   async function logout(){await createClient().auth.signOut();setUser(null);window.location.href='/'}
   return <header className="mag-header">
-    <div className="mag-wrap mag-topbar"><span>뉴욕·뉴저지 부동산 매거진</span><div className="mag-toplinks">
+    <div className="mag-wrap mag-topbar"><span className="mag-top-tagline">뉴욕·뉴저지 부동산 매거진</span><div className="mag-top-social-actions"><SocialHeaderLinks/><div className="mag-toplinks">
       <Link href="#newsletter">뉴스레터</Link>
       {user?<><Link href="/mypage">마이페이지</Link>{['super','editor'].includes(role)&&<Link href="/admin">관리</Link>}<button onClick={logout}>로그아웃</button></>:<Link href="/auth">로그인</Link>}
-    </div></div>
+    </div></div></div>
     <div className="mag-wrap mag-masthead">
       <Link href="/" className="mag-brand"><img src="/logo.svg" alt="이동네" width="139" height="58"/></Link>
       <nav className="mag-editions" aria-label="지역 매거진">

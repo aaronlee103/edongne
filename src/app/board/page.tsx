@@ -1,6 +1,7 @@
 'use client'
 
 import Link from 'next/link'
+import SocialFollow from '@/components/layout/SocialFollow'
 import { useState, useEffect, useMemo, Suspense } from 'react'
 import { useSearchParams } from 'next/navigation'
 import { parseEdition, editionHref, EDITION_LABELS, CATEGORY_LABELS, classifyEdition, questionMatches, type Edition } from '@/lib/editions'
@@ -72,6 +73,7 @@ function SideRail({ edition, posts, loading, error, category }: {edition:Edition
       <Link href="/community-guidelines" className="community-text-link block mt-4">커뮤니티 운영 안내 →</Link>
       <Link href={boardHref(edition,'promo')} className="community-text-link block mt-2">업체홍보 게시판 →</Link>
     </section>
+    <SocialFollow variant="compact"/>
   </aside>
 }
 
