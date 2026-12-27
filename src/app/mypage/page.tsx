@@ -5,9 +5,10 @@ import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { createClient } from '@/lib/supabase-client'
 import { MemberAvatar, MemberBadge } from '@/components/MemberBadge'
-import { AVATAR_OPTIONS, activityPoints, levelProgress, type MemberActivity } from '@/lib/member-level'
+import { activityPoints, levelProgress, type MemberActivity } from '@/lib/member-level'
 import { useMemberPreferences, saveMemberPreferences, DEFAULT_MEMBER_PREFERENCES, type MemberPreferences } from '@/lib/member-preferences'
 import { ownMemberActivity } from '@/lib/member-activity'
+import { prepareAvatar, ownsAvatar } from '@/lib/member-photo'
 import { communityTitle } from '@/lib/community'
 
 const TABS = [['posts','내가 쓴 글'],['comments','내 댓글'],['bookmarks','저장한 글'],['profile','프로필'],['settings','환경설정']] as const
@@ -26,7 +27,11 @@ export default function MyPage(){
   const [activity,setActivity]=useState<MemberActivity|null>(null)
   const [activityLoading,setActivityLoading]=useState(true)
   const [nickname,setNickname]=useState('')
-  const [animal,setAnimal]=useState('dog')
+  const [photoBlob,setPhotoBlob]=useState<Blob|null>(null)
+  const [photoPreview,setPhotoPreview]=useState<string|null>(null)
+  const [resetPhoto,setResetPhoto]=useState(false)
+  const [photoBusy,setPhotoBusy]=useState(false)
+  useEffect(()=>{if(!photoBlob){setPhotoPreview(null);return}const url=URL.createObjectURL(photoBlob);setPhotoPreview(url);return()=>URL.revokeObjectURL(url)},[photoBlob])
   const [saving,setSaving]=useState(false)
   const [profileMsg,setProfileMsg]=useState('')
   const prefs=useMemberPreferences()
@@ -47,10 +52,12 @@ export default function MyPage(){
         const {data:{user},error:authError}=await db.auth.getUser()
         if(!active)return
         if(!user){if(authError&&authError.name!=='AuthSessionMissingError'){setProfileError(true);return}router.replace('/auth?next=%2Fmypage');return}
-        const {data,error}=await db.from('users').select('id,nickname,avatar_animal,role,created_at,email').eq('id',user.id).single()
+        const fields='id,nickname,avatar_animal,avatar_path,role,created_at,email'
+        let {data,error}=await db.from('users').select(fields).eq('id',user.id).single()
+        if(error?.code==='PGRST116'&&user.phone){const r=await db.rpc('ensure_phone_member_profile');if(!r.error){const again=await db.from('users').select(fields).eq('id',user.id).single();data=again.data;error=again.error}}
         if(!active)return
         if(error||!data){setProfileError(true);return}
-        setProfile(data);setNickname(data.nickname||'');setAnimal(data.avatar_animal||'dog')
+        setProfile(data);setNickname(data.nickname||'')
         setLoading(false)
         const a=await ownMemberActivity(db,user.id)
         if(active){setActivity(a);setActivityLoading(false)}
@@ -76,18 +83,34 @@ export default function MyPage(){
     load();return()=>{active=false}
   },[db,profile?.id,tab,limit])
 
+  async function choosePhoto(file:File){
+    setPhotoBusy(true);setProfileMsg('')
+    try{setPhotoBlob(await prepareAvatar(file));setResetPhoto(false)}
+    catch(e){setProfileMsg(e instanceof Error?e.message:'이미지를 불러오지 못했습니다.')}
+    finally{setPhotoBusy(false)}
+  }
   async function saveProfile(e:React.FormEvent){
     e.preventDefault()
     const name=nickname.trim()
-    if(!profile||!name||saving)return
+    if(!profile||!name||saving||photoBusy)return
     setSaving(true);setProfileMsg('')
     try{
       const {data,error:duplicateError}=await db.from('users').select('id').eq('nickname',name).neq('id',profile.id).limit(1)
       if(duplicateError)throw duplicateError
       if(data?.length){setProfileMsg('이미 사용 중인 닉네임입니다.');return}
-      const {data:updated,error}=await db.from('users').update({nickname:name,avatar_animal:animal}).eq('id',profile.id).select('id,nickname,avatar_animal').single()
+      let nextPath=resetPhoto?null:profile.avatar_path
+      if(photoBlob){
+        nextPath=profile.id+'/'+crypto.randomUUID()+'.jpg'
+        const {error:uploadError}=await db.storage.from('avatars').upload(nextPath,photoBlob,{contentType:'image/jpeg',cacheControl:'3600',upsert:false})
+        if(uploadError)throw uploadError
+      }
+      const {data:updated,error}=await db.from('users').update({nickname:name,avatar_animal:'dog',avatar_path:nextPath}).eq('id',profile.id).select('id,nickname,avatar_animal,avatar_path').single()
       if(error||!updated)throw error||new Error('update failed')
-      setProfile((p:any)=>({...p,...updated}));setProfileMsg('프로필을 저장했습니다.')
+      setProfile((p:any)=>({...p,...updated}));setPhotoBlob(null);setResetPhoto(false);setProfileMsg('프로필을 저장했습니다.')
+      if(profile.avatar_path!==nextPath&&ownsAvatar(profile.avatar_path,profile.id)){
+        const {error:cleanupError}=await db.storage.from('avatars').remove([profile.avatar_path])
+        if(cleanupError)setProfileMsg('프로필은 저장했지만 이전 사진을 정리하지 못했습니다. 문의해 주세요.')
+      }
     }catch{setProfileMsg('저장하지 못했습니다. 잠시 후 다시 시도해 주세요.')}finally{setSaving(false)}
   }
   async function removeBookmark(id:string){
@@ -105,7 +128,7 @@ export default function MyPage(){
   return <main className="mag-wrap member-dashboard">
     <header className="member-heading"><div><h1>내 동네</h1><p>나의 활동과 관심사를 한곳에서 관리하세요.</p></div><Link href="/board" className="member-secondary">커뮤니티로 →</Link></header>
     <section className="member-profile-hero">
-      <div className="member-profile-person"><MemberAvatar animal={profile.avatar_animal} large/><div><h2>{profile.nickname}님, 반가워요.</h2><p>{ROLE_LABEL[profile.role]||'회원'} · {date(profile.created_at)} 가입</p>{progress&&<MemberBadge points={progress.points} withName/>}</div></div>
+      <div className="member-profile-person"><MemberAvatar path={profile.avatar_path} large/><div><h2>{profile.nickname}님, 반가워요.</h2><p>{ROLE_LABEL[profile.role]||'회원'} · {date(profile.created_at)} 가입</p>{progress&&<MemberBadge points={progress.points} withName/>}</div></div>
       <div className="member-progress">
         <div className="member-progress-title"><strong>나의 동네 레벨</strong><Link href="/levels">레벨 안내 →</Link></div>
         {progress?<><div className="member-point-line"><span>{progress.current.name}</span><strong>{progress.points.toLocaleString('ko-KR')} <small>P</small></strong></div><div className="member-progress-track" role="progressbar" aria-label="다음 레벨까지 진행률" aria-valuenow={progress.percent} aria-valuemin={0} aria-valuemax={100}><span style={{width:progress.percent+'%',background:progress.current.color}}/></div><p>{progress.next?<>다음 레벨 <b>{progress.next.name}</b>까지 {progress.remaining.toLocaleString('ko-KR')} P</>:'최고 레벨에 도달했어요!'}</p></>:<p role="status">{activityLoading?'활동 기록을 확인하고 있어요.':'활동 점수를 불러오지 못했습니다. 잠시 후 다시 방문해 주세요.'}</p>}
@@ -115,14 +138,18 @@ export default function MyPage(){
     <nav className="member-tabs" aria-label="마이페이지 메뉴">{TABS.map(([key,label])=><button type="button" key={key} aria-current={tab===key?'page':undefined} className={tab===key?'selected':''} onClick={()=>{if(key!==tab){setTab(key);setLimit(LIMIT);setRows([]);setListLoading(true)}}}>{label}</button>)}</nav>
     <section className="member-panel member-tab-panel">
       {tab==='profile'?<form className="member-form" onSubmit={saveProfile}>
-        <h2>내 프로필</h2><p className="member-note">닉네임과 캐릭터는 커뮤니티에 표시됩니다.</p>
+        <h2>내 프로필</h2><p className="member-note">닉네임과 프로필 사진은 커뮤니티에 공개됩니다.</p>
         <label>닉네임<input value={nickname} onChange={e=>{setNickname(e.target.value);setProfileMsg('')}} maxLength={20} required/></label>
-        <div><strong>프로필 캐릭터</strong><div className="member-avatar-grid">{AVATAR_OPTIONS.map(a=><button type="button" key={a.key} aria-pressed={animal===a.key} onClick={()=>setAnimal(a.key)}><MemberAvatar animal={a.key} large/><span>{a.label}</span></button>)}</div></div>
-        <div><strong>이메일</strong><p className="member-note">{profile.email||'—'}</p></div><div className="member-form-actions"><button className="member-primary" type="submit" disabled={saving||!nickname.trim()}>{saving?'저장 중…':'프로필 저장'}</button><span role="status">{profileMsg}</span></div>
+        <div><strong>프로필 사진</strong><div className="member-photo-editor">
+          {photoPreview?<img className="member-avatar-preview" src={photoPreview} alt="변경할 프로필 사진 미리보기" width={88} height={88}/>:<MemberAvatar path={resetPhoto?null:profile.avatar_path} large/>}
+          <div><label className="member-secondary member-photo-picker">{photoBusy?'사진 준비 중…':'사진 선택'}<input type="file" accept="image/jpeg,image/png,image/webp" disabled={saving||photoBusy} onChange={e=>{const f=e.target.files?.[0];e.target.value='';if(f)void choosePhoto(f)}}/></label>
+          <button type="button" className="member-secondary" disabled={saving||photoBusy} onClick={()=>{setPhotoBlob(null);setResetPhoto(true);setProfileMsg('저장을 누르면 이동네 기본 아이콘이 적용됩니다.')}}>기본 아이콘으로</button></div>
+        </div><p className="member-note">JPG·PNG·WebP, 최대 10MB. 정사각형으로 자동 조정됩니다. 공개해도 되는 이미지만 선택해 주세요.</p></div>
+        <div><strong>로그인 계정</strong><p className="member-note">{profile.email||'휴대전화 인증 회원'}</p></div><div className="member-form-actions"><button className="member-primary" type="submit" disabled={saving||photoBusy||!nickname.trim()}>{saving?'저장 중…':'프로필 저장'}</button><span role="status">{profileMsg}</span></div>
       </form>:tab==='settings'?<form className="member-form" onSubmit={e=>{e.preventDefault();setSettingsMsg(saveMemberPreferences(draft)?'환경설정을 저장했습니다.':'이 브라우저에서 설정을 저장하지 못했습니다.')}}>
         <h2>환경설정</h2><p className="member-note">현재 브라우저에 저장되는 게시판 표시 설정입니다.</p>
         <div className="member-settings-list">
-          {([['showAvatars','프로필 캐릭터 표시','게시판과 댓글의 캐릭터를 표시합니다.'],['showLevels','동네 레벨 표시','글쓴이와 댓글 작성자의 레벨 배지를 표시합니다.'],['showPreviews','게시글 미리보기','게시판 제목 아래에 본문 일부를 보여줍니다.']] as const).map(([key,label,desc])=><label key={key} className="member-setting-row"><span><b>{label}</b><small>{desc}</small></span><input className="member-switch" type="checkbox" checked={draft[key]} onChange={e=>setDraft(d=>({...d,[key]:e.target.checked}))}/></label>)}
+          {([['showAvatars','프로필 사진 표시','게시판과 댓글의 프로필 사진을 표시합니다.'],['showLevels','동네 레벨 표시','글쓴이와 댓글 작성자의 레벨 배지를 표시합니다.'],['showPreviews','게시글 미리보기','게시판 제목 아래에 본문 일부를 보여줍니다.']] as const).map(([key,label,desc])=><label key={key} className="member-setting-row"><span><b>{label}</b><small>{desc}</small></span><input className="member-switch" type="checkbox" checked={draft[key]} onChange={e=>setDraft(d=>({...d,[key]:e.target.checked}))}/></label>)}
           <label className="member-setting-row"><span><b>댓글 표시 개수</b><small>글 상세에서 처음 표시할 댓글 수</small></span><select value={draft.commentsPerPage} onChange={e=>setDraft(d=>({...d,commentsPerPage:Number(e.target.value) as MemberPreferences['commentsPerPage']}))}>{[10,25,50].map(n=><option key={n} value={n}>{n}개</option>)}</select></label>
           <label className="member-setting-row"><span><b>게시판 기본 정렬</b><small>커뮤니티를 처음 열었을 때 정렬 방식</small></span><select value={draft.boardSort} onChange={e=>setDraft(d=>({...d,boardSort:e.target.value as MemberPreferences['boardSort']}))}><option value="latest">최신순</option><option value="replies">댓글 많은 순</option></select></label>
         </div><div className="member-form-actions"><button type="submit" className="member-primary">환경설정 저장</button><button type="button" className="member-secondary" onClick={()=>{setDraft(DEFAULT_MEMBER_PREFERENCES);setSettingsMsg('기본값으로 되돌렸습니다. 저장을 눌러 적용하세요.')}}>기본값</button><span role="status">{settingsMsg}</span></div>
