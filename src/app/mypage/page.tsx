@@ -9,6 +9,7 @@ import { activityPoints, levelProgress, type MemberActivity } from '@/lib/member
 import { useMemberPreferences, saveMemberPreferences, DEFAULT_MEMBER_PREFERENCES, type MemberPreferences } from '@/lib/member-preferences'
 import { ownMemberActivity } from '@/lib/member-activity'
 import { prepareAvatar, ownsAvatar } from '@/lib/member-photo'
+import { MASCOTS, mascotFor, mascotType, legacyMascotAnimal, type MascotKey } from '@/lib/member-mascots'
 import { getMemberStatus,memberStatusMessage,type MemberStatus } from '@/lib/member-governance'
 import { communityTitle } from '@/lib/community'
 
@@ -32,6 +33,7 @@ export default function MyPage(){
   const [photoBlob,setPhotoBlob]=useState<Blob|null>(null)
   const [photoPreview,setPhotoPreview]=useState<string|null>(null)
   const [resetPhoto,setResetPhoto]=useState(false)
+  const [selectedMascot,setSelectedMascot]=useState<MascotKey>('dog')
   const [photoBusy,setPhotoBusy]=useState(false)
   useEffect(()=>{if(!photoBlob){setPhotoPreview(null);return}const url=URL.createObjectURL(photoBlob);setPhotoPreview(url);return()=>URL.revokeObjectURL(url)},[photoBlob])
   const [saving,setSaving]=useState(false)
@@ -54,12 +56,12 @@ export default function MyPage(){
         const {data:{user},error:authError}=await db.auth.getUser()
         if(!active)return
         if(!user){if(authError&&authError.name!=='AuthSessionMissingError'){setProfileError(true);return}router.replace('/auth?next=%2Fmypage');return}
-        const fields='id,nickname,avatar_animal,avatar_path,role,created_at'
+        const fields='id,nickname,avatar_animal,avatar_type,avatar_path,role,created_at'
         const {data,error}=await db.from('users').select(fields).eq('id',user.id).single()
 
         if(!active)return
         if(error||!data){setProfileError(true);return}
-        setProfile({...data,email:user.email});setNickname(data.nickname||'')
+        setProfile({...data,email:user.email});setNickname(data.nickname||'');setSelectedMascot(mascotFor(data.avatar_type).key)
         setLoading(false)
         const a=await ownMemberActivity(db,user.id)
         if(active){setActivity(a);setActivityLoading(false);setAccess(await getMemberStatus(db))}
@@ -91,6 +93,10 @@ export default function MyPage(){
     catch(e){setProfileMsg(e instanceof Error?e.message:'이미지를 불러오지 못했습니다.')}
     finally{setPhotoBusy(false)}
   }
+  function chooseMascot(key:MascotKey){
+    setSelectedMascot(key);setPhotoBlob(null);setResetPhoto(true);
+    setProfileMsg('저장을 누르면 선택한 캐릭터가 적용됩니다.')
+  }
   async function saveProfile(e:React.FormEvent){
     e.preventDefault()
     const name=nickname.trim()
@@ -106,7 +112,7 @@ export default function MyPage(){
         const {error:uploadError}=await db.storage.from('avatars').upload(nextPath,photoBlob,{contentType:'image/jpeg',cacheControl:'3600',upsert:false})
         if(uploadError)throw uploadError
       }
-      const {data:updated,error}=await db.from('users').update({nickname:name,avatar_animal:'dog',avatar_path:nextPath}).eq('id',profile.id).select('id,nickname,avatar_animal,avatar_path').single()
+      const {data:updated,error}=await db.from('users').update({nickname:name,avatar_animal:legacyMascotAnimal(selectedMascot),avatar_type:mascotType(selectedMascot),avatar_path:nextPath}).eq('id',profile.id).select('id,nickname,avatar_animal,avatar_type,avatar_path').single()
       if(error||!updated)throw error||new Error('update failed')
       setProfile((p:any)=>({...p,...updated}));setPhotoBlob(null);setResetPhoto(false);setProfileMsg('프로필을 저장했습니다.')
       if(profile.avatar_path!==nextPath&&ownsAvatar(profile.avatar_path,profile.id)){
@@ -132,7 +138,7 @@ export default function MyPage(){
     <header className="member-heading"><div><h1>내 동네</h1><p>나의 활동과 관심사를 한곳에서 관리하세요.</p></div><Link href="/board" className="member-secondary">커뮤니티로 →</Link></header>
     <section className="member-panel"><h2>커뮤니티 활동 권한</h2><p>{memberStatusMessage(access)}</p>{access?.suspended_until&&Date.parse(access.suspended_until)>Date.now()&&<p>제한 종료: {date(access.suspended_until)}</p>}{access?.status!=='approved'&&<Link href="/join" className="member-secondary">가입 상태 확인 →</Link>} {access?.blocked&&<Link href="/contact">재심사 문의</Link>}</section>
     <section className="member-profile-hero">
-      <div className="member-profile-person"><MemberAvatar path={profile.avatar_path} large/><div><h2>{profile.nickname}님, 반가워요.</h2><p>{ROLE_LABEL[profile.role]||'회원'} · {date(profile.created_at)} 가입</p>{progress&&<MemberBadge points={progress.points} withName/>}</div></div>
+      <div className="member-profile-person"><MemberAvatar path={profile.avatar_path} avatarType={profile.avatar_type} large/><div><h2>{profile.nickname}님, 반가워요.</h2><p>{ROLE_LABEL[profile.role]||'회원'} · {date(profile.created_at)} 가입</p>{progress&&<MemberBadge points={progress.points} withName/>}</div></div>
       <div className="member-progress">
         <div className="member-progress-title"><strong>나의 동네 레벨</strong><Link href="/levels">레벨 안내 →</Link></div>
         {progress?<><div className="member-point-line"><span>{progress.current.name}</span><strong>{(score??0).toLocaleString('ko-KR')} <small>P</small></strong></div><div className="member-progress-track" role="progressbar" aria-label="다음 레벨까지 진행률" aria-valuenow={progress.percent} aria-valuemin={0} aria-valuemax={100}><span style={{width:progress.percent+'%',background:progress.current.color}}/></div><p>{progress.next?<>다음 레벨 <b>{progress.next.name}</b>까지 {progress.remaining.toLocaleString('ko-KR')} P</>:'최고 레벨에 도달했어요!'}</p></>:<p role="status">{activityLoading?'활동 기록을 확인하고 있어요.':'활동 점수를 불러오지 못했습니다. 잠시 후 다시 방문해 주세요.'}</p>}
@@ -145,10 +151,23 @@ export default function MyPage(){
         <h2>내 프로필</h2><p className="member-note">닉네임과 프로필 사진은 커뮤니티에 공개됩니다.</p>
         <label>닉네임<input value={nickname} onChange={e=>{setNickname(e.target.value);setProfileMsg('')}} maxLength={20} required/></label>
         <div><strong>프로필 사진</strong><div className="member-photo-editor">
-          {photoPreview?<img className="member-avatar-preview" src={photoPreview} alt="변경할 프로필 사진 미리보기" width={88} height={88}/>:<MemberAvatar path={resetPhoto?null:profile.avatar_path} large/>}
-          <div><label className="member-secondary member-photo-picker">{photoBusy?'사진 준비 중…':'사진 선택'}<input type="file" accept="image/jpeg,image/png,image/webp" disabled={saving||photoBusy} onChange={e=>{const f=e.target.files?.[0];e.target.value='';if(f)void choosePhoto(f)}}/></label>
-          <button type="button" className="member-secondary" disabled={saving||photoBusy} onClick={()=>{setPhotoBlob(null);setResetPhoto(true);setProfileMsg('저장을 누르면 이동네 기본 아이콘이 적용됩니다.')}}>기본 아이콘으로</button></div>
+          {photoBlob&&photoPreview?<img className="member-avatar-preview" src={photoPreview} alt="변경할 프로필 사진 미리보기" width={88} height={88}/>:<MemberAvatar path={resetPhoto?null:profile.avatar_path} avatarType={mascotType(selectedMascot)} large/>}
+          <div><label className="member-secondary member-photo-picker">{photoBusy?'사진 준비 중…':'내 사진 선택'}<input type="file" accept="image/jpeg,image/png,image/webp" disabled={saving||photoBusy} onChange={e=>{const f=e.target.files?.[0];e.target.value='';if(f)void choosePhoto(f)}}/></label>
+          <button type="button" className="member-secondary" disabled={saving||photoBusy} onClick={()=>chooseMascot('dog')}>기본 아이콘으로</button></div>
         </div><p className="member-note">JPG·PNG·WebP, 최대 10MB. 정사각형으로 자동 조정됩니다. 공개해도 되는 이미지만 선택해 주세요.</p></div>
+        <fieldset className="member-mascot-selector">
+          <legend>이동네 친구들</legend>
+          <p className="member-note">마음에 드는 캐릭터를 프로필로 선택하세요.</p>
+          <div className="member-avatar-grid">
+            {MASCOTS.map(m=>{
+              const selected=!photoBlob&&(resetPhoto||!profile.avatar_path)&&selectedMascot===m.key
+              return <button type="button" key={m.key} aria-pressed={selected} disabled={saving||photoBusy} onClick={()=>chooseMascot(m.key)}>
+                <span className="member-mascot-check" aria-hidden="true">{selected?'✓':''}</span>
+                <MemberAvatar avatarType={mascotType(m.key)} large/><span>{m.label}</span>
+              </button>
+            })}
+          </div>
+        </fieldset>
         <div><strong>로그인 계정</strong><p className="member-note">{profile.email||'—'}</p></div><div className="member-form-actions"><button className="member-primary" type="submit" disabled={saving||photoBusy||!nickname.trim()}>{saving?'저장 중…':'프로필 저장'}</button><span role="status">{profileMsg}</span></div>
       </form>:tab==='settings'?<form className="member-form" onSubmit={e=>{e.preventDefault();setSettingsMsg(saveMemberPreferences(draft)?'환경설정을 저장했습니다.':'이 브라우저에서 설정을 저장하지 못했습니다.')}}>
         <h2>환경설정</h2><p className="member-note">현재 브라우저에 저장되는 게시판 표시 설정입니다.</p>
@@ -159,7 +178,7 @@ export default function MyPage(){
         </div><div className="member-form-actions"><button type="submit" className="member-primary">환경설정 저장</button><button type="button" className="member-secondary" onClick={()=>{setDraft(DEFAULT_MEMBER_PREFERENCES);setSettingsMsg('기본값으로 되돌렸습니다. 저장을 눌러 적용하세요.')}}>기본값</button><span role="status">{settingsMsg}</span></div>
       </form>:<>
         <div className="member-panel-title"><h2>{TABS.find(t=>t[0]===tab)?.[1]}</h2>{tab==='posts'&&<Link href="/write" className="member-secondary">글쓰기</Link>}</div>
-        {listLoading?<p className="member-note" role="status">불러오는 중…</p>:listError?<p className="member-note">목록을 불러오지 못했습니다. 탭을 다시 열어 주세요.</p>:rows.length===0?<div className="member-empty"><MemberAvatar animal="dog" large/><strong>{tab==='posts'?'첫 동네 이야기를 남겨보세요.':tab==='comments'?'이웃에게 첫 댓글을 남겨보세요.':'관심 있는 글을 저장해 보세요.'}</strong><Link href="/board" className="member-secondary">커뮤니티 둘러보기</Link></div>:<div className="member-activity-list">{rows.slice(0,limit).map(row=>{
+        {listLoading?<p className="member-note" role="status">불러오는 중…</p>:listError?<p className="member-note">목록을 불러오지 못했습니다. 탭을 다시 열어 주세요.</p>:rows.length===0?<div className="member-empty"><MemberAvatar large/><strong>{tab==='posts'?'첫 동네 이야기를 남겨보세요.':tab==='comments'?'이웃에게 첫 댓글을 남겨보세요.':'관심 있는 글을 저장해 보세요.'}</strong><Link href="/board" className="member-secondary">커뮤니티 둘러보기</Link></div>:<div className="member-activity-list">{rows.slice(0,limit).map(row=>{
           const post=tab==='posts'?row:row.post
           const title=tab==='comments'?row.content:post?.title?communityTitle(post.title):'삭제되었거나 볼 수 없는 글'
           return <div key={row.id} className="member-activity-row"><div>{post?.id?<Link href={'/post/'+post.id+(tab==='comments'?'#article-comments':'')}>{title}</Link>:<strong>{title}</strong>}<small>{date(row.created_at)}{tab==='comments'&&post?.title?' · '+communityTitle(post.title):tab==='posts'?' · 조회 '+(row.views||0):''}</small></div>{tab==='bookmarks'&&<button type="button" className="member-secondary" disabled={removeBusy!==null} onClick={()=>removeBookmark(row.id)}>{removeBusy===row.id?'삭제 중…':'저장 취소'}</button>}</div>

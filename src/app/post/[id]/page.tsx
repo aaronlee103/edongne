@@ -14,7 +14,7 @@ export const revalidate = 60
 const getPost = cache(async (id: string) => {
   const supabase = createServerSupabase()
   const { data } = await supabase.from('posts')
-    .select('id,title,content,thumbnail,category,created_at,type,region,town,user_id,image_url,published,moderation_hidden,users(nickname,avatar_animal,avatar_path)')
+    .select('id,title,content,thumbnail,category,created_at,type,region,town,user_id,image_url,published,moderation_hidden,users(nickname,avatar_animal,avatar_type,avatar_path)')
     .eq('id', id).single()
   if (data?.published === false || data?.moderation_hidden) {
     // Hide from public article URLs as well as lists, while retaining

@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, useEffect } from 'react'
+import { MemberAvatar } from '@/components/MemberBadge'
 import Image from 'next/image'
 import EditorialImage from '@/components/EditorialImage'
 import { editorialThumbnail } from '@/lib/editorial-thumbnail'
@@ -72,7 +73,7 @@ export default function BusinessDetailClient({ params }: { params: { id: string 
 
     const { data: revs } = await supabase
       .from('reviews')
-      .select('*, user:users(nickname, avatar_animal)')
+      .select('*, user:users(nickname, avatar_type, avatar_path)')
       .eq('business_id', params.id)
       .order('created_at', { ascending: false })
 
@@ -133,11 +134,6 @@ export default function BusinessDetailClient({ params }: { params: { id: string 
   }
 
   const stars = (n: number) => '★'.repeat(n) + '☆'.repeat(5 - n)
-
-  const AVATAR_EMOJI: Record<string, string> = {
-    bear: '🐻', rabbit: '🐰', fox: '🦊', cat: '🐱',
-    dog: '🐶', owl: '🦉', penguin: '🐧', deer: '🦌',
-  }
 
   if (loading) {
     return <div className="mag-wrap service-page detail-page"><p className="text-center text-muted py-12">불러오는 중...</p></div>
@@ -436,7 +432,7 @@ export default function BusinessDetailClient({ params }: { params: { id: string 
             <div key={r.id} className="py-4 border-b border-border last:border-0">
               <div className="flex items-center gap-2 mb-1">
                 <span className="text-yellow-500 text-sm">{stars(r.score)}</span>
-                <span className="text-sm">{r.user?.avatar_animal ? AVATAR_EMOJI[r.user.avatar_animal] : '🐻'}</span>
+                <MemberAvatar path={r.user?.avatar_path} avatarType={r.user?.avatar_type}/>
                 <span className="text-sm font-medium">{r.user?.nickname || '알 수 없음'}</span>
                 <span className="text-xs text-muted">{new Date(r.created_at).toLocaleDateString('ko-KR')}</span>
               </div>

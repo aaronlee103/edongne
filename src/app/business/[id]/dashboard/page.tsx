@@ -1,6 +1,7 @@
 'use client'
 
 import Link from 'next/link'
+import { MemberAvatar } from '@/components/MemberBadge'
 import { useState, useEffect } from 'react'
 import { useParams, useRouter } from 'next/navigation'
 import { createClient } from '@/lib/supabase-client'
@@ -31,7 +32,7 @@ export default function BusinessDashboard() {
       // Reviews
       const { data: reviews } = await supabase
         .from('reviews')
-        .select('*, user:users(nickname, avatar_animal)')
+        .select('*, user:users(nickname, avatar_type, avatar_path)')
         .eq('business_id', bizId)
         .order('created_at', { ascending: false })
         .limit(5)
@@ -67,7 +68,6 @@ export default function BusinessDashboard() {
     load()
   }, [bizId])
 
-  const AVATAR_EMOJI: Record<string, string> = { bear: '🐻', rabbit: '🐰', fox: '🦊', cat: '🐱', dog: '🐶', owl: '🦉', penguin: '🐧', deer: '🦌' }
   const stars = (n: number) => '★'.repeat(Math.round(n)) + '☆'.repeat(5 - Math.round(n))
 
   if (loading) return <div className="max-w-4xl mx-auto px-4 py-16 text-center text-muted text-sm">불러오는 중...</div>
@@ -132,7 +132,7 @@ export default function BusinessDashboard() {
                 <div key={r.id} className="border border-border rounded-lg p-3">
                   <div className="flex items-center gap-2 mb-1">
                     <span className="text-yellow-500 text-xs">{stars(r.score)}</span>
-                    <span className="text-xs">{AVATAR_EMOJI[r.user?.avatar_animal] || '🐻'} {r.user?.nickname || '알 수 없음'}</span>
+                    <MemberAvatar path={r.user?.avatar_path} avatarType={r.user?.avatar_type}/><span className="text-xs">{r.user?.nickname || '알 수 없음'}</span>
                   </div>
                   {r.text && <p className="text-xs text-secondary">{r.text}</p>}
                   <p className="text-xs text-muted mt-1">{new Date(r.created_at).toLocaleDateString('ko-KR')}</p>

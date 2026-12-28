@@ -120,10 +120,10 @@ export default function PostContent({ initialPost }: { initialPost?: any }) {
   useEffect(()=>{
     let active=true
     if(initialPost){setPost(initialPost);setLoading(false)}
-    else supabase.from('posts').select('*, users(nickname, avatar_animal, avatar_path), votes(value)').eq('id',postId).single().then(({data})=>{if(active){setPost(data||null);setLoading(false)}})
+    else supabase.from('posts').select('*, users(nickname, avatar_animal, avatar_type, avatar_path), votes(value)').eq('id',postId).single().then(({data})=>{if(active){setPost(data||null);setLoading(false)}})
     setCommentsLoading(true)
     setCommentsError(false)
-    supabase.from('comments').select('*, users(nickname, avatar_animal, avatar_path)').eq('post_id',postId).eq('moderation_hidden',false).order('created_at',{ascending:true}).then(({data,error})=>{
+    supabase.from('comments').select('*, users(nickname, avatar_animal, avatar_type, avatar_path)').eq('post_id',postId).eq('moderation_hidden',false).order('created_at',{ascending:true}).then(({data,error})=>{
       if(active){setComments(data||[]);setCommentsError(!!error);setCommentsLoading(false)}
     })
     async function loadEngagement(){
@@ -256,7 +256,7 @@ export default function PostContent({ initialPost }: { initialPost?: any }) {
     else router.push(isMagazine?editionHref('/',edition):boardHref(edition,communityPostCategory(post)))
   }
   async function fetchComments(){
-    const {data,error}=await supabase.from('comments').select('*, users(nickname, avatar_animal, avatar_path)').eq('post_id',postId).eq('moderation_hidden',false).order('created_at',{ascending:true})
+    const {data,error}=await supabase.from('comments').select('*, users(nickname, avatar_animal, avatar_type, avatar_path)').eq('post_id',postId).eq('moderation_hidden',false).order('created_at',{ascending:true})
     if(data)setComments(data)
     setCommentsError(!!error)
   }
@@ -301,7 +301,7 @@ export default function PostContent({ initialPost }: { initialPost?: any }) {
             {deck.remainder&&<details className="article-deck-more"><summary>부제목 전체 보기</summary><p>{deck.remainder}</p></details>}
             <div className="article-byline">
               <div className="article-author">
-                {isMagazine&&author==='이동네'?<img src="/logo.svg" width="65" height="27" alt="이동네"/>:prefs.showAvatars?<MemberAvatar path={post.users?.avatar_path}/>:null}
+                {isMagazine&&author==='이동네'?<img src="/logo.svg" width="65" height="27" alt="이동네"/>:prefs.showAvatars?<MemberAvatar path={post.users?.avatar_path} avatarType={post.users?.avatar_type}/>:null}
                 <div>{!(isMagazine&&author==='이동네')&&<strong className="member-author-inline">{author}{!isMagazine&&prefs.showLevels&&activities[post.user_id]&&<MemberBadge points={activityPoints(activities[post.user_id])}/>}</strong>}<time dateTime={post.created_at}>{date}</time></div>
               </div>
               <div className="article-meta-actions">
@@ -340,7 +340,7 @@ export default function PostContent({ initialPost }: { initialPost?: any }) {
             {!authReady?<p>로그인 상태를 확인하고 있습니다.</p>:user&&!access?.can_comment?<div className="article-comment-signin"><div><strong>댓글 활동 권한 안내</strong><p>{memberStatusMessage(access)}</p></div><Link href={access?.status==='approved'?'/mypage':'/join'} className="community-outline">확인</Link></div>:user?<><label className="sr-only" htmlFor="article-comment">댓글 내용</label><textarea id="article-comment" value={commentText} onChange={e=>setCommentText(e.target.value)} placeholder="의견을 남겨보세요." maxLength={2000} rows={3}/><div><span>{commentText.length}/2000</span><button type="submit" disabled={!commentText.trim()||commentLoading} className="community-primary">{commentLoading?'작성 중...':commentLabel+' 작성'}</button></div></>:<div className="article-comment-signin"><div><strong>{commentLabel}을 남겨보세요</strong><p>로그인하고 이웃들과 이야기하세요.</p></div><Link href={authPath} className="community-primary">로그인</Link></div>}
           </form>
           {commentsLoading?<p className="article-comment-empty">댓글을 불러오는 중입니다.</p>:commentsError?<div className="article-comment-empty">댓글을 불러오지 못했습니다. <button onClick={fetchComments} type="button" className="community-text-link">다시 불러오기</button></div>:comments.length===0?<p className="article-comment-empty">아직 {commentLabel}이 없어요. 첫 {commentLabel}을 남겨보세요.</p>:comments.slice(0,commentLimit).map(comment=><div key={comment.id} className="article-comment">
-            {prefs.showAvatars&&<MemberAvatar path={comment.users?.avatar_path}/>}
+            {prefs.showAvatars&&<MemberAvatar path={comment.users?.avatar_path} avatarType={comment.users?.avatar_type}/>}
             <div><div className="article-comment-meta"><strong className="member-author-inline">{comment.users?.nickname||'이동네 회원'}{!isMagazine&&prefs.showLevels&&activities[comment.user_id]&&<MemberBadge points={activityPoints(activities[comment.user_id])}/>}</strong><time dateTime={comment.created_at}>{relativeDate(comment.created_at)}</time></div>{editingComment===comment.id?<div><textarea className="community-input" maxLength={2000} value={editCommentText} onChange={e=>setEditCommentText(e.target.value)}/><button className="member-primary" type="button" disabled={commentBusy||!editCommentText.trim()} onClick={()=>updateComment(comment.id)}>저장</button> <button className="member-secondary" onClick={()=>setEditingComment(null)}>취소</button></div>:<p>{comment.content}</p>}
             {comment.updated_at&&<small className="member-note">수정됨</small>}
             <div className="article-comment-meta">{user&&user.id===comment.user_id&&access?.can_comment&&<><button className="community-text-link" onClick={()=>{setEditingComment(comment.id);setEditCommentText(comment.content)}}>수정</button><button className="community-text-link" disabled={commentBusy} onClick={()=>updateComment(comment.id,true)}>삭제</button></>}{user&&isStaff(role)&&user.id!==comment.user_id&&<button className="community-text-link" disabled={commentBusy} onClick={()=>updateComment(comment.id,true)}>숨김</button>}{user&&user.id!==comment.user_id&&<button className="community-text-link" onClick={()=>reportComment(comment.id)}>신고</button>}</div></div>

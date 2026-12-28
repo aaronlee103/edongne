@@ -4,11 +4,13 @@ import Link from 'next/link'
 import type { CSSProperties } from 'react'
 import { levelProgress } from '@/lib/member-level'
 import { avatarPublicUrl } from '@/lib/member-photo'
+import { mascotFor } from '@/lib/member-mascots'
 
-export function MemberAvatar({path,large=false}:{path?:string|null;large?:boolean;animal?:string|null}){
+export function MemberAvatar({path,avatarType,large=false}:{path?:string|null;avatarType?:string|null;large?:boolean}){
   const image=avatarPublicUrl(path)
-  return <span className={`member-avatar ${large?'member-avatar-large':''}`} role="img" aria-label={image?'회원 프로필 사진':'이동네 기본 프로필'}>
-    <img src={image||"/apple-touch-icon.png"} alt="" width={large?72:32} height={large?72:32} style={{objectFit:image?'cover':'contain'}} loading="lazy" onError={e=>{const img=e.currentTarget;if(img.getAttribute('src')!=='/apple-touch-icon.png'){img.src='/apple-touch-icon.png';img.style.objectFit='contain'}}}/>
+  const mascot=mascotFor(avatarType)
+  return <span className={`member-avatar ${large?'member-avatar-large':''}`} role="img" aria-label={image?'회원 프로필 사진':`이동네 친구들 · ${mascot.label}`}>
+    <img src={image||mascot.src} alt="" width={large?72:32} height={large?72:32} style={{objectFit:image?'cover':'contain'}} loading="lazy" onError={e=>{const img=e.currentTarget;const current=img.getAttribute('src');const fallback=current===mascot.src?'/apple-touch-icon.png':mascot.src;if(current!==fallback&&current!=='/apple-touch-icon.png'){img.src=fallback;img.style.objectFit='contain'}}}/>
   </span>
 }
 export function MemberBadge({points,withName=false,link=true}:{points:number;withName?:boolean;link?:boolean}){

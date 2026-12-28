@@ -42,6 +42,7 @@ export type CommunitySummary = {
   author?: string | null
   authorId?: string | null
   authorAvatar?: string | null
+  authorAvatarType?: string | null
   authorAvatarPath?: string | null
   likes: number
   replies: number
