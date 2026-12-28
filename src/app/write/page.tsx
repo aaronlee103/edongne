@@ -8,6 +8,7 @@ import { createClient } from '@/lib/supabase-client'
 import { uploadImage } from '@/lib/upload'
 import { useRegion } from '@/context/RegionContext'
 import { type Edition, parseEdition, editionHref } from '@/lib/editions'
+import {getMemberStatus,canWriteCategory,memberStatusMessage,type MemberStatus} from '@/lib/member-governance'
 import { COMMUNITY_WRITE_CATEGORIES, boardHref, communityCategory, communityStoredCategory, communityStoredTitle } from '@/lib/community'
 
 const MAX_FILE_SIZE = 2 * 1024 * 1024 // 2MB
@@ -24,6 +25,7 @@ export default function WritePage() {
   const [agreed, setAgreed] = useState(false)
   const [loading, setLoading] = useState(false)
   const [user, setUser] = useState<any>(null)
+  const [access,setAccess]=useState<MemberStatus|null>(null)
   const [authReady, setAuthReady] = useState(false)
   const [imageFile, setImageFile] = useState<File | null>(null)
   const [imagePreview, setImagePreview] = useState<string | null>(null)
@@ -34,11 +36,12 @@ export default function WritePage() {
     setEdition(parseEdition(params.get('edition')))
     const cat = params.get('category')
     if (COMMUNITY_WRITE_CATEGORIES.some(c => c.key === cat)) setCategory(cat!)
-    supabase.auth.getUser().then(({ data }) => {
+    supabase.auth.getUser().then(async ({ data }) => {
       if (!data.user) {
         router.replace('/auth?next='+encodeURIComponent(window.location.pathname+window.location.search))
       } else {
         setUser(data.user)
+        const s=await getMemberStatus(supabase);setAccess(s)
         setAuthReady(true)
       }
     })
@@ -73,7 +76,7 @@ export default function WritePage() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!user) return router.push('/auth?next='+encodeURIComponent(window.location.pathname+window.location.search))
-    if (!title.trim() || !content.trim() || loading || !agreed) return
+    if (!title.trim() || !content.trim() || loading || !agreed || !canWriteCategory(access,category)) return
 
     setLoading(true)
 
@@ -115,7 +118,7 @@ export default function WritePage() {
       <nav className="article-breadcrumb" aria-label="현재 페이지"><Link href={boardHref(edition)}>커뮤니티</Link><span> / </span><span>글쓰기</span></nav>
       <div className="community-page-header"><div><h1>{category==='qna'?'동네에 질문하기':'동네 이야기 쓰기'}</h1><p>이웃들과 나눌 질문이나 동네 정보를 남겨보세요.</p></div></div>
       {!authReady?<p className="community-empty">로그인 상태를 확인하고 있습니다.</p>:
-      <form onSubmit={handleSubmit} className="community-write-form">
+      !access?.can_post?<section className="member-panel"><h2>글쓰기 권한 안내</h2><p>{memberStatusMessage(access)}</p><div className="member-form-actions"><Link href={access?.status==='approved'?'/levels':'/join'} className="member-primary">{access?.status==='approved'?'레벨 안내':'가입 신청 상태'}</Link><Link href="/board" className="member-secondary">게시판 둘러보기</Link></div></section>:<form onSubmit={handleSubmit} className="community-write-form">
         <div className="community-write-settings">
         <div>
           <label htmlFor="edition">지역</label>
@@ -133,7 +136,7 @@ export default function WritePage() {
             className="community-input"
           >
             {COMMUNITY_WRITE_CATEGORIES.map((c) => (
-              <option key={c.key} value={c.key}>{c.label}</option>
+              <option key={c.key} value={c.key} disabled={!canWriteCategory(access,c.key)}>{c.label}{!canWriteCategory(access,c.key)?' (권한 필요)':''}</option>
             ))}
           </select>
           <p className="community-field-hint">{communityCategory(category).description}</p>
@@ -209,12 +212,12 @@ export default function WritePage() {
         <div className="community-policy-note">
           <strong>{category === 'promo' ? '업체홍보 작성 안내' : '게시글 작성 안내'}</strong>
           <p>{category === 'promo' ? '업체명, 서비스 내용, 문의 방법을 명확하게 적어 주세요. 허위 후기, 중복 홍보나 개인정보 요구는 허용되지 않습니다.' : '일반 정보와 경험은 자유롭게 나눌 수 있어요. 업체 또는 유료 서비스 홍보는 업체홍보 게시판에 올려주세요.'} <Link href="/community-guidelines" target="_blank" rel="noopener noreferrer">운영정책 보기</Link></p>
-          <label className="community-policy-check"><input type="checkbox" required checked={agreed} onChange={e=>setAgreed(e.target.checked)}/>운영정책을 확인했으며 이에 맞게 작성합니다.</label>
+          <label className="community-policy-check"><input type="checkbox" required checked={agreed} onChange={e=>setAgreed(e.target.checked)}/>운영정책을 확인했습니다. 위반 글·댓글은 숨김·삭제 및 포인트 차감, 이용 제한 대상이 될 수 있습니다.</label>
         </div>
         <div className="community-write-actions">
           <button
             type="submit"
-            disabled={loading || !title.trim() || !content.trim() || !agreed}
+            disabled={loading || !title.trim() || !content.trim() || !agreed || !canWriteCategory(access,category)}
             className="community-primary"
           >
             {uploadingImage ? '이미지 업로드 중...' : loading ? '게시 중...' : '게시하기'}

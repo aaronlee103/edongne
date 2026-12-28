@@ -58,7 +58,9 @@ export async function GET(request: Request) {
         }
       }
 
-      const res = NextResponse.redirect(`${origin}${next}`)
+      const {data: access} = await supabase.rpc('get_member_status')
+      const destination = access && ['unsubmitted','rejected'].includes(access.status) ? '/join' : next
+      const res = NextResponse.redirect(`${origin}${destination}`)
       res.cookies.set('auth_next', '', { path: '/', maxAge: 0 })
       return res
     }

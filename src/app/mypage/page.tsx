@@ -9,6 +9,7 @@ import { activityPoints, levelProgress, type MemberActivity } from '@/lib/member
 import { useMemberPreferences, saveMemberPreferences, DEFAULT_MEMBER_PREFERENCES, type MemberPreferences } from '@/lib/member-preferences'
 import { ownMemberActivity } from '@/lib/member-activity'
 import { prepareAvatar, ownsAvatar } from '@/lib/member-photo'
+import { getMemberStatus,memberStatusMessage,type MemberStatus } from '@/lib/member-governance'
 import { communityTitle } from '@/lib/community'
 
 const TABS = [['posts','내가 쓴 글'],['comments','내 댓글'],['bookmarks','저장한 글'],['profile','프로필'],['settings','환경설정']] as const
@@ -24,6 +25,7 @@ export default function MyPage(){
   const [profile,setProfile]=useState<any>(null)
   const [loading,setLoading]=useState(true)
   const [profileError,setProfileError]=useState(false)
+  const [access,setAccess]=useState<MemberStatus|null>(null)
   const [activity,setActivity]=useState<MemberActivity|null>(null)
   const [activityLoading,setActivityLoading]=useState(true)
   const [nickname,setNickname]=useState('')
@@ -52,15 +54,15 @@ export default function MyPage(){
         const {data:{user},error:authError}=await db.auth.getUser()
         if(!active)return
         if(!user){if(authError&&authError.name!=='AuthSessionMissingError'){setProfileError(true);return}router.replace('/auth?next=%2Fmypage');return}
-        const fields='id,nickname,avatar_animal,avatar_path,role,created_at,email'
+        const fields='id,nickname,avatar_animal,avatar_path,role,created_at'
         const {data,error}=await db.from('users').select(fields).eq('id',user.id).single()
 
         if(!active)return
         if(error||!data){setProfileError(true);return}
-        setProfile(data);setNickname(data.nickname||'')
+        setProfile({...data,email:user.email});setNickname(data.nickname||'')
         setLoading(false)
         const a=await ownMemberActivity(db,user.id)
-        if(active){setActivity(a);setActivityLoading(false)}
+        if(active){setActivity(a);setActivityLoading(false);setAccess(await getMemberStatus(db))}
       }catch{if(active)setProfileError(true)}finally{if(active)setLoading(false)}
     }
     load();return()=>{active=false}
@@ -125,16 +127,18 @@ export default function MyPage(){
   if(loading)return <main className="mag-wrap member-dashboard"><p className="member-note" role="status">내 동네를 불러오는 중입니다…</p></main>
   if(profileError||!profile)return <main className="mag-wrap member-dashboard"><h1>마이페이지</h1><p>회원 정보를 불러오지 못했습니다.</p><button className="member-secondary" onClick={()=>window.location.reload()}>다시 시도</button></main>
   const progress=activity?levelProgress(activityPoints(activity)):null
+  const score=activity?activityPoints(activity):null
   return <main className="mag-wrap member-dashboard">
     <header className="member-heading"><div><h1>내 동네</h1><p>나의 활동과 관심사를 한곳에서 관리하세요.</p></div><Link href="/board" className="member-secondary">커뮤니티로 →</Link></header>
+    <section className="member-panel"><h2>커뮤니티 활동 권한</h2><p>{memberStatusMessage(access)}</p>{access?.suspended_until&&Date.parse(access.suspended_until)>Date.now()&&<p>제한 종료: {date(access.suspended_until)}</p>}{access?.status!=='approved'&&<Link href="/join" className="member-secondary">가입 상태 확인 →</Link>} {access?.blocked&&<Link href="/contact">재심사 문의</Link>}</section>
     <section className="member-profile-hero">
       <div className="member-profile-person"><MemberAvatar path={profile.avatar_path} large/><div><h2>{profile.nickname}님, 반가워요.</h2><p>{ROLE_LABEL[profile.role]||'회원'} · {date(profile.created_at)} 가입</p>{progress&&<MemberBadge points={progress.points} withName/>}</div></div>
       <div className="member-progress">
         <div className="member-progress-title"><strong>나의 동네 레벨</strong><Link href="/levels">레벨 안내 →</Link></div>
-        {progress?<><div className="member-point-line"><span>{progress.current.name}</span><strong>{progress.points.toLocaleString('ko-KR')} <small>P</small></strong></div><div className="member-progress-track" role="progressbar" aria-label="다음 레벨까지 진행률" aria-valuenow={progress.percent} aria-valuemin={0} aria-valuemax={100}><span style={{width:progress.percent+'%',background:progress.current.color}}/></div><p>{progress.next?<>다음 레벨 <b>{progress.next.name}</b>까지 {progress.remaining.toLocaleString('ko-KR')} P</>:'최고 레벨에 도달했어요!'}</p></>:<p role="status">{activityLoading?'활동 기록을 확인하고 있어요.':'활동 점수를 불러오지 못했습니다. 잠시 후 다시 방문해 주세요.'}</p>}
+        {progress?<><div className="member-point-line"><span>{progress.current.name}</span><strong>{(score??0).toLocaleString('ko-KR')} <small>P</small></strong></div><div className="member-progress-track" role="progressbar" aria-label="다음 레벨까지 진행률" aria-valuenow={progress.percent} aria-valuemin={0} aria-valuemax={100}><span style={{width:progress.percent+'%',background:progress.current.color}}/></div><p>{progress.next?<>다음 레벨 <b>{progress.next.name}</b>까지 {progress.remaining.toLocaleString('ko-KR')} P</>:'최고 레벨에 도달했어요!'}</p></>:<p role="status">{activityLoading?'활동 기록을 확인하고 있어요.':'활동 점수를 불러오지 못했습니다. 잠시 후 다시 방문해 주세요.'}</p>}
       </div>
     </section>
-    <div className="member-stats"><div><span>공개 커뮤니티 글</span><strong>{activity?activity.posts.toLocaleString('ko-KR'):'—'}</strong></div><div><span>공개 댓글·답변</span><strong>{activity?activity.comments.toLocaleString('ko-KR'):'—'}</strong></div><div><span>나의 활동 포인트</span><strong>{progress?progress.points.toLocaleString('ko-KR')+' P':'—'}</strong></div></div>
+    <div className="member-stats"><div><span>공개 커뮤니티 글</span><strong>{activity?activity.posts.toLocaleString('ko-KR'):'—'}</strong></div><div><span>공개 댓글·답변</span><strong>{activity?activity.comments.toLocaleString('ko-KR'):'—'}</strong></div><div><span>나의 활동 포인트</span><strong>{progress?(score??0).toLocaleString('ko-KR')+' P':'—'}</strong></div></div>
     <nav className="member-tabs" aria-label="마이페이지 메뉴">{TABS.map(([key,label])=><button type="button" key={key} aria-current={tab===key?'page':undefined} className={tab===key?'selected':''} onClick={()=>{if(key!==tab){setTab(key);setLimit(LIMIT);setRows([]);setListLoading(true)}}}>{label}</button>)}</nav>
     <section className="member-panel member-tab-panel">
       {tab==='profile'?<form className="member-form" onSubmit={saveProfile}>

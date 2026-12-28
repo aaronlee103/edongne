@@ -14,14 +14,14 @@ export const revalidate = 60
 const getPost = cache(async (id: string) => {
   const supabase = createServerSupabase()
   const { data } = await supabase.from('posts')
-    .select('id,title,content,thumbnail,category,created_at,type,region,town,user_id,image_url,published,users(nickname,avatar_animal,avatar_path)')
+    .select('id,title,content,thumbnail,category,created_at,type,region,town,user_id,image_url,published,moderation_hidden,users(nickname,avatar_animal,avatar_path)')
     .eq('id', id).single()
-  if (data?.published === false) {
+  if (data?.published === false || data?.moderation_hidden) {
     // Hide from public article URLs as well as lists, while retaining
     // editing/preview access for the author and existing admin roles.
     const { data: { user } } = await supabase.auth.getUser()
     if (!user) return null
-    if (user.id !== data.user_id) {
+    if (data.type !== 'community' || user.id !== data.user_id || data.moderation_hidden) {
       const { data: profile } = await supabase.from('users').select('role').eq('id',user.id).single()
       if (!profile || !['super','editor'].includes(profile.role)) return null
     }
@@ -82,7 +82,7 @@ export async function generateMetadata(
 
   return {
     title: titles.headline,
-    ...(post.published === false && {robots: {index:false,follow:false}}),
+    ...((post.published === false || post.moderation_hidden) && {robots: {index:false,follow:false}}),
     description,
     openGraph: {
       title: titles.headline,
