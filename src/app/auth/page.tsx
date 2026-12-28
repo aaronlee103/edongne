@@ -52,7 +52,7 @@ export default function AuthPage() {
       <div className="text-center mb-8">
         <Image src="/logo.svg" alt="이동네" width={132} height={56} className="mx-auto mb-6"/>
         <h1 className="text-2xl font-bold mb-2">이동네에 오신 것을 환영합니다.</h1>
-        <p className="text-sm text-muted">동네 질문, 댓글, 관심 글 저장을 위해 로그인하세요.</p>
+        <p className="text-sm text-muted">기존 회원은 로그인, 새 이웃은 로그인 후 가입 신청을 해주세요.</p>
       </div>
 
       <div className="space-y-3">
@@ -74,7 +74,7 @@ export default function AuthPage() {
           {loading === 'facebook' ? '로그인 중...' : 'Facebook으로 계속하기'}
         </button>
         <p className="text-xs text-muted text-center mt-4">
-          가입 시 <Link className="underline" href="/community-guidelines">커뮤니티 운영정책</Link> 및 <Link className="underline" href="/privacy">개인정보처리방침</Link>을 확인해 주세요.
+          신규 회원은 뉴욕·뉴저지 거주 지역을 입력하고 운영자 확인을 거쳐 가입합니다. <Link className="underline" href="/community-guidelines">커뮤니티 운영정책</Link> 및 <Link className="underline" href="/privacy">개인정보처리방침</Link>을 확인해 주세요.
         </p>
       </div>
     </div></div>

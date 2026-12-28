@@ -14,7 +14,7 @@ const NAV: {label?:string; items:NavItem[]}[] = [
   {items:[{href:'/admin',label:'대시보드',icon:'dashboard'}]},
   {label:'콘텐츠',items:[{href:'/admin/magazine',label:'매거진',icon:'article'},{href:'/admin/posts',label:'게시글',icon:'posts'}]},
   {label:'비즈니스',items:[{href:'/admin/businesses',label:'업체·전문가',icon:'business'},{href:'/admin/ads',label:'광고',icon:'ads'},{href:'/admin/inquiries',label:'문의',icon:'mail'}]},
-  {label:'커뮤니티 운영',items:[{href:'/admin/users',label:'회원',icon:'users'},{href:'/admin/reports',label:'신고',icon:'report'}]},
+  {label:'커뮤니티 운영',items:[{href:'/admin/users',label:'회원',icon:'users'},{href:'/admin/comments',label:'댓글',icon:'posts'},{href:'/admin/reports',label:'신고',icon:'report'}]},
 ]
 const ALLOWED_ROLES = ['super', 'editor']
 

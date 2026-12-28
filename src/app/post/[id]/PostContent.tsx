@@ -9,6 +9,7 @@ import SocialFollow from '@/components/layout/SocialFollow'
 import EditorialImage from '@/components/EditorialImage'
 import { useState, useEffect, useMemo } from 'react'
 import { useParams, useRouter } from 'next/navigation'
+import {canEditPost,isStaff,getMemberStatus,memberStatusMessage,type MemberStatus} from '@/lib/member-governance'
 import { createClient } from '@/lib/supabase-client'
 import { classifyEdition, editionHref, EDITION_LABELS, CATEGORY_LABELS, compactHeadline, articleMatches, type Edition } from '@/lib/editions'
 import { splitEditorialHeadline, editorialDeckPreview, renderEditorialBody, stripLeadingThumbnailImage } from '@/lib/article-presentation'
@@ -82,6 +83,12 @@ export default function PostContent({ initialPost }: { initialPost?: any }) {
   const [user,setUser]=useState<any>(null)
   const [authReady,setAuthReady]=useState(false)
   const [role,setRole]=useState('user')
+  const [access,setAccess]=useState<MemberStatus|null>(null)
+  const [editingComment,setEditingComment]=useState<string|null>(null)
+  const [editCommentText,setEditCommentText]=useState('')
+  const [commentBusy,setCommentBusy]=useState(false)
+  const [negative,setNegative]=useState(false)
+  const [negativeCount,setNegativeCount]=useState(0)
   const [comments,setComments]=useState<any[]>([])
   const [commentsLoading,setCommentsLoading]=useState(true)
   const [commentsError,setCommentsError]=useState(false)
@@ -116,23 +123,27 @@ export default function PostContent({ initialPost }: { initialPost?: any }) {
     else supabase.from('posts').select('*, users(nickname, avatar_animal, avatar_path), votes(value)').eq('id',postId).single().then(({data})=>{if(active){setPost(data||null);setLoading(false)}})
     setCommentsLoading(true)
     setCommentsError(false)
-    supabase.from('comments').select('*, users(nickname, avatar_animal, avatar_path)').eq('post_id',postId).order('created_at',{ascending:true}).then(({data,error})=>{
+    supabase.from('comments').select('*, users(nickname, avatar_animal, avatar_path)').eq('post_id',postId).eq('moderation_hidden',false).order('created_at',{ascending:true}).then(({data,error})=>{
       if(active){setComments(data||[]);setCommentsError(!!error);setCommentsLoading(false)}
     })
     async function loadEngagement(){
       try{
         const [session,votes]=await Promise.all([
           supabase.auth.getSession(),
-          supabase.from('votes').select('id,user_id').eq('post_id',postId).eq('value',1),
+          supabase.from('votes').select('id,user_id,value').eq('post_id',postId),
         ])
         if(!active)return
         const currentUser=session.data?.session?.user||null
         setUser(currentUser)
-        setLikeCount(votes.error?null:(votes.data?.length||0))
-        setLiked(!!currentUser&&!!votes.data?.some(v=>v.user_id===currentUser.id))
+        setLikeCount(votes.error?null:(votes.data?.filter(v=>v.value===1).length||0))
+        setNegativeCount(votes.data?.filter(v=>v.value===-1).length||0)
+        setNegative(!!currentUser&&!!votes.data?.some(v=>v.user_id===currentUser.id&&v.value===-1))
+        setLiked(!!currentUser&&!!votes.data?.some(v=>v.user_id===currentUser.id&&v.value===1))
         if(currentUser){
           const {data}=await supabase.from('users').select('role').eq('id',currentUser.id).single()
-          if(active)setRole(data?.role||'user')
+          await supabase.rpc('record_member_visit')
+          const member=await getMemberStatus(supabase)
+          if(active){setRole(data?.role||'user');setAccess(member)}
         }
       }catch{if(active)setLikeCount(null)}finally{if(active)setAuthReady(true)}
     }
@@ -186,16 +197,39 @@ export default function PostContent({ initialPost }: { initialPost?: any }) {
     }catch{setBookmarkMsg('저장 상태를 변경하지 못했습니다. 다시 시도해 주세요.')}finally{setBookmarkBusy(false)}
   }
   const authPath=`/auth?next=${encodeURIComponent(`/post/${postId}`)}`
-  async function handleLike(){
+  async function handleVote(value:1|-1){
     if(!user){router.push(authPath);return}
+    if(!access?.can_comment||post?.user_id===user.id){alert(post?.user_id===user.id?'내 글에는 추천할 수 없습니다.':memberStatusMessage(access));return}
     if(likeLoading)return
     setLikeLoading(true)
+    const activeVote=value===1?liked:negative
     try{
-      const result=liked?await supabase.from('votes').delete().eq('post_id',postId).eq('user_id',user.id).eq('value',1):await supabase.from('votes').insert({post_id:postId,user_id:user.id,value:1})
-      if(result.error){alert('좋아요를 반영하지 못했습니다. 다시 시도해 주세요.');return}
-      setLiked(!liked)
-      setLikeCount(prev=>prev===null?null:Math.max(0,prev+(liked?-1:1)))
-    }catch{alert('좋아요를 반영하지 못했습니다. 다시 시도해 주세요.')}finally{setLikeLoading(false)}
+      if(liked||negative){const {error}=await supabase.from('votes').delete().eq('post_id',postId).eq('user_id',user.id);if(error)throw error}
+      // Clear local state even if a replacement fails.
+      setLikeCount(prev=>prev===null?null:Math.max(0,prev-(liked?1:0)))
+      setNegativeCount(prev=>Math.max(0,prev-(negative?1:0)));setLiked(false);setNegative(false)
+      if(!activeVote){const {error}=await supabase.from('votes').insert({post_id:postId,user_id:user.id,value});if(error)throw error
+        if(value===1){setLiked(true);setLikeCount(p=>p===null?null:p+1)}else{setNegative(true);setNegativeCount(p=>p+1)}
+      }
+    }catch{alert('추천을 반영하지 못했습니다. 다시 시도해 주세요.')}finally{setLikeLoading(false)}
+  }
+  async function updateComment(id:string,hide=false){
+    if(!user||commentBusy||(!hide&&!editCommentText.trim()))return
+    if(hide&&!confirm('이 댓글을 숨기시겠습니까?'))return
+    setCommentBusy(true)
+    try{let error
+      if(hide&&isStaff(role)){const result=await supabase.rpc('admin_moderate_content',{kind:'comment',item:id,hide:true,reason_text:'관리자 상세 페이지에서 숨김'});error=result.error}
+      else {const result=await supabase.from('comments').update(hide?{moderation_hidden:true}:{content:editCommentText.trim()},{count:'exact'}).eq('id',id);error=result.error||(result.count===0?new Error('수정 권한이 없습니다.'):null)}
+      if(error)throw error
+      setEditingComment(null);setEditCommentText('');await fetchComments()
+    }catch(e:any){alert(e.message||'댓글을 변경하지 못했습니다.')}finally{setCommentBusy(false)}
+  }
+  async function reportComment(id:string){
+    if(!user){router.push(authPath);return}
+    const reason=prompt('신고 사유를 입력해 주세요. 민감한 개인정보는 입력하지 마세요.')
+    if(!reason?.trim())return
+    const {error}=await supabase.from('reports').insert({reporter_id:user.id,target_type:'comment',target_id:id,reason:reason.trim().slice(0,300)})
+    alert(error?'신고를 접수하지 못했습니다.':'신고가 접수되었습니다.')
   }
   async function handleReport(e:React.FormEvent){
     e.preventDefault()
@@ -213,21 +247,23 @@ export default function PostContent({ initialPost }: { initialPost?: any }) {
     } catch {setReportMessage('신고를 접수하지 못했습니다. 잠시 후 다시 시도해 주세요.')}
     finally {setReportSending(false)}
   }
-  const canEdit=user&&post&&(user.id===post.user_id||role==='super'||role==='editor')
+  const canEdit=canEditPost(role,user?.id,post)&&(isStaff(role)||!!access?.can_comment)
   async function handleDelete(){
-    if(!confirm('이 게시글을 삭제하시겠습니까?'))return
-    const {error}=await supabase.from('posts').delete().eq('id',postId)
+    if(!confirm('이 게시글을 비공개로 전환하시겠습니까?'))return
+    const result=isStaff(role)&&!isMagazine?await supabase.rpc('admin_moderate_content',{kind:'post',item:postId,hide:true,reason_text:'관리자 상세 페이지에서 숨김'}):await supabase.from('posts').update({published:false},{count:'exact'}).eq('id',postId)
+    const error=result.error||('count' in result&&result.count===0?new Error('권한이 없습니다.'):null)
     if(error)alert('삭제 실패: '+error.message)
     else router.push(isMagazine?editionHref('/',edition):boardHref(edition,communityPostCategory(post)))
   }
   async function fetchComments(){
-    const {data,error}=await supabase.from('comments').select('*, users(nickname, avatar_animal, avatar_path)').eq('post_id',postId).order('created_at',{ascending:true})
+    const {data,error}=await supabase.from('comments').select('*, users(nickname, avatar_animal, avatar_path)').eq('post_id',postId).eq('moderation_hidden',false).order('created_at',{ascending:true})
     if(data)setComments(data)
     setCommentsError(!!error)
   }
   async function handleComment(e:React.FormEvent){
     e.preventDefault()
     if(!user){router.push(authPath);return}
+    if(!access?.can_comment){alert(memberStatusMessage(access));return}
     if(!commentText.trim()||commentLoading)return
     setCommentLoading(true)
     try{
@@ -271,7 +307,7 @@ export default function PostContent({ initialPost }: { initialPost?: any }) {
               <div className="article-meta-actions">
                 <a href="#article-comments" className="article-comment-jump"><Bubble/><span>{commentLabel}{(commentsLoading||commentsError)?'':` ${comments.length}`}</span></a>
                 {!isMagazine&&<button type="button" className="community-report-link" disabled={reported||!authReady} onClick={()=>{if(!user){router.push(authPath);return}setReportOpen(v=>!v);setReportMessage('')}}>{reported?'신고 접수됨':'신고'}</button>}
-                {canEdit&&<><Link href={`/post/${postId}/edit`}>수정</Link><button type="button" onClick={handleDelete} className="article-delete">삭제</button></>}
+                {canEdit&&<><Link href={`/post/${postId}/edit`}>수정</Link><button type="button" onClick={handleDelete} className="article-delete">숨김</button></>}
               </div>
             </div>
           </header>
@@ -288,7 +324,8 @@ export default function PostContent({ initialPost }: { initialPost?: any }) {
           {author==='이동네'&&isMagazine&&<p className="article-rights">© 이동네 edongne.com — 무단 전재 및 재배포 금지</p>}
           {isMagazine&&<div className="article-mobile-expert"><ExpertCard edition={edition} expert={expert}/></div>}
           <div className="article-engagement">
-            <button type="button" onClick={handleLike} disabled={likeLoading||!authReady} aria-pressed={liked} className={`article-engagement-button ${liked?'liked':''}`}><Heart filled={liked}/> 좋아요 {likeCount===null?'':likeCount}</button>
+            <button type="button" onClick={()=>handleVote(1)} disabled={likeLoading||!authReady} aria-pressed={liked} className={`article-engagement-button ${liked?'liked':''}`}><Heart filled={liked}/> 좋아요 {likeCount===null?'':likeCount}</button>
+            {!isMagazine&&<button type="button" onClick={()=>handleVote(-1)} disabled={likeLoading||!authReady} aria-pressed={negative} className="article-engagement-button">비추천 {negativeCount}</button>}
             <a href="#article-comments" className="article-engagement-button"><Bubble/> {commentLabel} {(commentsLoading||commentsError)?'':comments.length}</a>
             <button type="button" className="article-engagement-button" onClick={toggleBookmark} disabled={!authReady||bookmarkBusy||bookmarked===null} aria-pressed={bookmarked===true}>{bookmarked?"★ 저장됨":"☆ 저장"}</button>
             <ShareTools id={postId} title={primary.headline}/>
@@ -300,11 +337,13 @@ export default function PostContent({ initialPost }: { initialPost?: any }) {
         <section id="article-comments" className="article-comments">
           <div className="article-comments-heading"><h2>{commentLabel}{(commentsLoading||commentsError)?'':` ${comments.length}`}</h2><span>{isMagazine?'기사에 대한 의견을 나눠보세요.':'이웃에게 경험과 의견을 나눠주세요.'}</span></div>
           <form onSubmit={handleComment} className="article-comment-form">
-            {!authReady?<p>로그인 상태를 확인하고 있습니다.</p>:user?<><label className="sr-only" htmlFor="article-comment">댓글 내용</label><textarea id="article-comment" value={commentText} onChange={e=>setCommentText(e.target.value)} placeholder="의견을 남겨보세요." maxLength={2000} rows={3}/><div><span>{commentText.length}/2000</span><button type="submit" disabled={!commentText.trim()||commentLoading} className="community-primary">{commentLoading?'작성 중...':commentLabel+' 작성'}</button></div></>:<div className="article-comment-signin"><div><strong>{commentLabel}을 남겨보세요</strong><p>로그인하고 이웃들과 이야기하세요.</p></div><Link href={authPath} className="community-primary">로그인</Link></div>}
+            {!authReady?<p>로그인 상태를 확인하고 있습니다.</p>:user&&!access?.can_comment?<div className="article-comment-signin"><div><strong>댓글 활동 권한 안내</strong><p>{memberStatusMessage(access)}</p></div><Link href={access?.status==='approved'?'/mypage':'/join'} className="community-outline">확인</Link></div>:user?<><label className="sr-only" htmlFor="article-comment">댓글 내용</label><textarea id="article-comment" value={commentText} onChange={e=>setCommentText(e.target.value)} placeholder="의견을 남겨보세요." maxLength={2000} rows={3}/><div><span>{commentText.length}/2000</span><button type="submit" disabled={!commentText.trim()||commentLoading} className="community-primary">{commentLoading?'작성 중...':commentLabel+' 작성'}</button></div></>:<div className="article-comment-signin"><div><strong>{commentLabel}을 남겨보세요</strong><p>로그인하고 이웃들과 이야기하세요.</p></div><Link href={authPath} className="community-primary">로그인</Link></div>}
           </form>
           {commentsLoading?<p className="article-comment-empty">댓글을 불러오는 중입니다.</p>:commentsError?<div className="article-comment-empty">댓글을 불러오지 못했습니다. <button onClick={fetchComments} type="button" className="community-text-link">다시 불러오기</button></div>:comments.length===0?<p className="article-comment-empty">아직 {commentLabel}이 없어요. 첫 {commentLabel}을 남겨보세요.</p>:comments.slice(0,commentLimit).map(comment=><div key={comment.id} className="article-comment">
             {prefs.showAvatars&&<MemberAvatar path={comment.users?.avatar_path}/>}
-            <div><div className="article-comment-meta"><strong className="member-author-inline">{comment.users?.nickname||'이동네 회원'}{!isMagazine&&prefs.showLevels&&activities[comment.user_id]&&<MemberBadge points={activityPoints(activities[comment.user_id])}/>}</strong><time dateTime={comment.created_at}>{relativeDate(comment.created_at)}</time></div><p>{comment.content}</p></div>
+            <div><div className="article-comment-meta"><strong className="member-author-inline">{comment.users?.nickname||'이동네 회원'}{!isMagazine&&prefs.showLevels&&activities[comment.user_id]&&<MemberBadge points={activityPoints(activities[comment.user_id])}/>}</strong><time dateTime={comment.created_at}>{relativeDate(comment.created_at)}</time></div>{editingComment===comment.id?<div><textarea className="community-input" maxLength={2000} value={editCommentText} onChange={e=>setEditCommentText(e.target.value)}/><button className="member-primary" type="button" disabled={commentBusy||!editCommentText.trim()} onClick={()=>updateComment(comment.id)}>저장</button> <button className="member-secondary" onClick={()=>setEditingComment(null)}>취소</button></div>:<p>{comment.content}</p>}
+            {comment.updated_at&&<small className="member-note">수정됨</small>}
+            <div className="article-comment-meta">{user&&user.id===comment.user_id&&access?.can_comment&&<><button className="community-text-link" onClick={()=>{setEditingComment(comment.id);setEditCommentText(comment.content)}}>수정</button><button className="community-text-link" disabled={commentBusy} onClick={()=>updateComment(comment.id,true)}>삭제</button></>}{user&&isStaff(role)&&user.id!==comment.user_id&&<button className="community-text-link" disabled={commentBusy} onClick={()=>updateComment(comment.id,true)}>숨김</button>}{user&&user.id!==comment.user_id&&<button className="community-text-link" onClick={()=>reportComment(comment.id)}>신고</button>}</div></div>
           </div>)}
           {!commentsLoading&&!commentsError&&comments.length>commentLimit&&<button type="button" className="member-secondary" onClick={()=>setCommentLimit(n=>n+prefs.commentsPerPage)}>댓글 더 보기 ({Math.min(commentLimit,comments.length)}/{comments.length})</button>}
         </section>

@@ -84,10 +84,10 @@ function MagazinePageContent() {
     if(params.get('new')==='1')router.replace('/admin/magazine')
   }
   async function deletePost(id:string){
-    if(saving||!confirm('이 매거진 글을 삭제하시겠습니까?'))return
+    if(saving||!confirm('이 매거진 글을 비공개로 전환하시겠습니까?'))return
     setSaving(id)
     try{
-      const {error}=await supabase.from('posts').delete().eq('id',id)
+      const {error}=await supabase.from('posts').update({published:false}).eq('id',id)
       if(error){alert('삭제 실패: '+error.message);return}
       setRevision(n=>n+1)
     }finally{setSaving(null)}
@@ -134,7 +134,7 @@ function MagazinePageContent() {
             <td className="admin-nowrap">{edition==='ny'||edition==='nj'?EDITION_LABELS[edition]:'공통·미분류'}</td>
             <td className="admin-nowrap admin-date">{new Date(post.created_at).toLocaleDateString('ko-KR',{timeZone:'America/New_York'})}</td>
             <td><button type="button" disabled={!!saving} onClick={()=>togglePublished(post.id,post.published)} title="공개 상태 변경" className={`admin-status ${post.published===false?'draft':'live'}`}>{post.published===false?'비공개':'공개'}</button></td>
-            <td><div className="admin-list-actions"><button type="button" onClick={()=>{setEditingPost(post);setShowEditor(true)}}>수정</button><button type="button" className="text-red-500" disabled={!!saving} onClick={()=>deletePost(post.id)}>삭제</button></div></td>
+            <td><div className="admin-list-actions"><button type="button" onClick={()=>{setEditingPost(post);setShowEditor(true)}}>수정</button><button type="button" className="text-red-500" disabled={!!saving} onClick={()=>deletePost(post.id)}>숨김</button></div></td>
           </tr>
         })}</tbody>
       </table></div>

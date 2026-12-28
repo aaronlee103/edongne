@@ -35,7 +35,7 @@ function UserSearch({ supabase, currentUserId, onSelect, onClear }: {
   // 현재 소유자 정보 로드
   useEffect(() => {
     if (!currentUserId) { setCurrentUser(null); return }
-    supabase.from('users').select('id, nickname, email, created_at').eq('id', currentUserId).single()
+    supabase.rpc('admin_member_list',{q:currentUserId,offset_n:0,limit_n:1,filter_status:'all'}).single()
       .then(({ data }: any) => { if (data) setCurrentUser(data) })
   }, [currentUserId])
 
@@ -58,11 +58,7 @@ function UserSearch({ supabase, currentUserId, onSelect, onClear }: {
       setSearching(true)
       const q = query.trim()
       const { data } = await supabase
-        .from('users')
-        .select('id, nickname, email, created_at')
-        .or(`email.ilike.%${q}%,nickname.ilike.%${q}%`)
-        .order('created_at', { ascending: false })
-        .limit(10)
+        .rpc('admin_member_list',{q,offset_n:0,limit_n:10,filter_status:'all'})
       if (data) setResults(data)
       setSearching(false)
     }, 300)
@@ -185,7 +181,8 @@ export default function AdminBusinessesPage() {
       // 소유자 정보 한번에 로드
       const userIds = [...new Set(data.map((b: any) => b.user_id).filter(Boolean))]
       if (userIds.length > 0) {
-        const { data: users } = await supabase.from('users').select('id, nickname, email').in('id', userIds)
+        const results=await Promise.all(userIds.map((id:string)=>supabase.rpc('admin_member_list',{q:id,offset_n:0,limit_n:1,filter_status:'all'})))
+        const users=results.flatMap((r:any)=>r.data||[])
         if (users) {
           const map: Record<string, any> = {}
           users.forEach((u: any) => { map[u.id] = u })

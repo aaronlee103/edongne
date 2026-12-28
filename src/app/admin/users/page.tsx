@@ -1,142 +1,39 @@
 'use client'
-
-import { useState, useEffect } from 'react'
-import { createClient } from '@/lib/supabase-client'
-import { useAdminRegion } from '@/context/AdminRegionContext'
-import { REGIONS } from '@/lib/regions'
-
-const ROLES: Record<string, string> = { super: '슈퍼관리자', editor: '에디터', business: '업체회원', user: '일반회원' }
-
-export default function AdminUsersPage() {
-  const supabase = createClient()
-  const { userRole } = useAdminRegion()
-  const [users, setUsers] = useState<any[]>([])
-  const [loading, setLoading] = useState(true)
-
-  useEffect(() => { fetchUsers() }, [])
-
-  async function fetchUsers() {
-    setLoading(true)
-    const { data } = await supabase
-      .from('users')
-      .select('*')
-      .order('created_at', { ascending: false })
-      .limit(50)
-    if (data) setUsers(data)
-    setLoading(false)
-  }
-
-  async function updateRole(userId: string, role: string) {
-    const { error, count } = await supabase.from('users').update({ role }).eq('id', userId).select()
-    if (error) {
-      alert('역할 변경 실패: ' + error.message)
-    } else if (!count && count !== null) {
-      alert('역할 변경 권한이 없습니다. Supabase RLS 정책을 확인하세요.')
-    }
-    fetchUsers()
-  }
-
-  async function updateRegion(userId: string, region: string) {
-    const regionVal = region === '' ? null : region
-    const { error } = await supabase.from('users').update({ region: regionVal }).eq('id', userId)
-    if (error) alert('지역 변경 실패: ' + error.message)
-    fetchUsers()
-  }
-
-  return (
-    <div>
-      <div className="admin-page-heading">
-        <div><h1>회원 관리</h1><p>가입 회원과 관리자 권한을 확인하세요.</p></div>
-        <span className="text-sm text-muted">{users.length}명</span>
-      </div>
-
-      <div className="border border-border rounded-lg overflow-hidden">
-        <table className="w-full text-sm">
-          <thead className="bg-bg-light border-b border-border">
-            <tr>
-              <th className="text-left px-4 py-2 font-medium text-muted">닉네임</th>
-              <th className="text-left px-4 py-2 font-medium text-muted">이메일</th>
-              <th className="text-left px-4 py-2 font-medium text-muted w-28">역할</th>
-              <th className="text-left px-4 py-2 font-medium text-muted w-28">담당 지역</th>
-              <th className="text-left px-4 py-2 font-medium text-muted w-24">가입일</th>
-              <th className="text-left px-4 py-2 font-medium text-muted w-28">역할변경</th>
-              {userRole === 'super' && (
-                <th className="text-left px-4 py-2 font-medium text-muted w-32">지역배정</th>
-              )}
-            </tr>
-          </thead>
-          <tbody>
-            {loading ? (
-              <tr><td colSpan={userRole === 'super' ? 7 : 6} className="px-4 py-8 text-center text-muted">불러오는 중...</td></tr>
-            ) : users.length === 0 ? (
-              <tr><td colSpan={userRole === 'super' ? 7 : 6} className="px-4 py-8 text-center text-muted">가입된 회원이 없습니다</td></tr>
-            ) : users.map((u) => (
-              <tr key={u.id} className="border-b border-border last:border-0 hover:bg-gray-50">
-                <td className="px-4 py-2.5 font-medium">{u.nickname}</td>
-                <td className="px-4 py-2.5 text-muted">{u.email}</td>
-                <td className="px-4 py-2.5">
-                  <span className={`text-xs px-2 py-0.5 rounded-full ${
-                    u.role === 'super' ? 'bg-red-100 text-red-700' :
-                    u.role === 'editor' ? 'bg-blue-100 text-blue-700' :
-                    u.role === 'business' ? 'bg-green-100 text-green-700' :
-                    'bg-gray-100 text-gray-700'
-                  }`}>
-                    {ROLES[u.role] || u.role}
-                  </span>
-                </td>
-                <td className="px-4 py-2.5">
-                  {u.region ? (
-                    <span className="text-xs px-2 py-0.5 rounded-full bg-purple-100 text-purple-700">
-                      {REGIONS.find(r => r.code === u.region)?.name_ko || u.region}
-                    </span>
-                  ) : (
-                    <span className="text-xs text-gray-400">-</span>
-                  )}
-                </td>
-                <td className="px-4 py-2.5 text-xs text-muted">{new Date(u.created_at).toLocaleDateString('ko-KR')}</td>
-                <td className="px-4 py-2.5">
-                  <select
-                    value={u.role}
-                    onChange={(e) => updateRole(u.id, e.target.value)}
-                    className="text-xs border border-border rounded px-1.5 py-1 focus:outline-none"
-                  >
-                    <option value="user">일반</option>
-                    <option value="business">업체</option>
-                    <option value="editor">에디터</option>
-                    <option value="super">슈퍼</option>
-                  </select>
-                </td>
-                {userRole === 'super' && (
-                  <td className="px-4 py-2.5">
-                    {(u.role === 'editor' || u.role === 'super') ? (
-                      <select
-                        value={u.region || ''}
-                        onChange={(e) => updateRegion(u.id, e.target.value)}
-                        className="text-xs border border-border rounded px-1.5 py-1 focus:outline-none"
-                      >
-                        <option value="">미지정</option>
-                        {REGIONS.map(r => (
-                          <option key={r.code} value={r.code}>{r.name_ko}</option>
-                        ))}
-                      </select>
-                    ) : (
-                      <span className="text-xs text-gray-400">-</span>
-                    )}
-                  </td>
-                )}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-
-      {userRole === 'super' && (
-        <div className="mt-4 p-3 bg-gray-50 rounded-lg border border-border">
-          <p className="text-xs text-muted">
-            💡 에디터에게 담당 지역을 배정하면 해당 지역의 관리 페이지만 접근할 수 있습니다. 슈퍼관리자는 모든 지역에 접근 가능합니다.
-          </p>
-        </div>
-      )}
-    </div>
-  )
+import {useEffect,useState} from 'react'
+import {createClient} from '@/lib/supabase-client'
+import {useAdminRegion} from '@/context/AdminRegionContext'
+import {levelProgress} from '@/lib/member-level'
+import {REGIONS} from '@/lib/regions'
+const LABELS:Record<string,string>={super:'슈퍼관리자',editor:'에디터',business:'업체회원',user:'일반회원',unsubmitted:'신청 전',pending:'승인 대기',approved:'승인',rejected:'반려',restricted:'활동 제한',all:'전체'}
+const ACTIONS:Record<string,string>={approve:'가입 승인',reject:'가입 반려',warn:'경고',adjust:'포인트 조정',suspend1:'24시간 제한',suspend7:'7일 제한',block:'활동 정지',restore:'제한 해제',business:'업체회원 등록',ordinary:'업체회원 해제',hide_post:'게시글 숨김',restore_post:'게시글 복구',hide_comment:'댓글 숨김',restore_comment:'댓글 복구'}
+const DATE=(x:string|null)=>x?new Date(x).toLocaleDateString('ko-KR',{timeZone:'America/New_York'}):'—'
+const LIMIT=25
+export default function AdminUsersPage(){
+  const db=createClient();const {userRole}=useAdminRegion()
+  const [rows,setRows]=useState<any[]>([]),[loading,setLoading]=useState(true),[err,setErr]=useState(''),[filter,setFilter]=useState('all'),[input,setInput]=useState(''),[q,setQ]=useState(''),[page,setPage]=useState(0),[total,setTotal]=useState(0),[revision,setRevision]=useState(0)
+  const [selected,setSelected]=useState<any>(null),[history,setHistory]=useState<any[]>([]),[historyErr,setHistoryErr]=useState(false)
+  const [action,setAction]=useState('warn'),[reason,setReason]=useState(''),[delta,setDelta]=useState(-10),[busy,setBusy]=useState(false),[message,setMessage]=useState('')
+  useEffect(()=>{const f=new URLSearchParams(window.location.search).get('status');if(f&&['pending','restricted','approved','unsubmitted','rejected'].includes(f))setFilter(f)},[])
+  useEffect(()=>{let active=true;setLoading(true);setErr('');(async()=>{const {data,error}=await db.rpc('admin_member_list',{q,offset_n:page*LIMIT,limit_n:LIMIT,filter_status:filter});if(!active)return;if(error){setErr('회원 정보를 불러오지 못했습니다. '+error.message);setRows([])}else{setRows(data||[]);setTotal(data?.[0]?.total||0);if(selected){const refreshed=data?.find((u:any)=>u.id===selected.id);if(refreshed)setSelected(refreshed);else setSelected(null)}}setLoading(false)})();return()=>{active=false}},[db,filter,q,page,revision])
+  useEffect(()=>{if(!selected)return;let alive=true;setHistory([]);setHistoryErr(false);db.from('member_actions').select('id,action,reason,delta,created_at').eq('user_id',selected.id).order('created_at',{ascending:false}).limit(50).then(({data,error})=>{if(alive){setHistory(data||[]);setHistoryErr(!!error)}});return()=>{alive=false}},[db,selected?.id,revision])
+  function select(u:any){setSelected(u);setAction(u.status==='pending'?'approve':'warn');setReason('');setMessage('')}
+  async function submit(e:React.FormEvent){e.preventDefault();if(!selected||busy||!reason.trim())return;setBusy(true);setMessage('')
+    try{const {error}=await db.rpc('admin_member_action',{target:selected.id,action_name:action,reason_text:reason.trim(),delta_n:action==='adjust'?delta:0});if(error)throw error;setMessage('처리했습니다.');setReason('');setRevision(n=>n+1)}
+    catch(e:any){setMessage('처리하지 못했습니다: '+e.message)}finally{setBusy(false)}}
+  async function assignAdminField(field:'role'|'region',value:string|null){if(!selected||busy||userRole!=='super'||!confirm('관리자 권한 또는 담당 지역을 변경하시겠습니까?'))return;setBusy(true);setMessage('')
+    const {data,error}=await db.from('users').update({[field]:value}).eq('id',selected.id).select('id').maybeSingle();setBusy(false);setMessage(error||!data?'권한을 변경하지 못했습니다.':'권한을 변경했습니다.');setRevision(n=>n+1)}
+  const restricted=(u:any)=>u.blocked||!!(u.suspended_until&&Date.parse(u.suspended_until)>Date.now())
+  const isAdmin=(u:any)=>['super','editor'].includes(u.role)
+  return <div><div className="admin-page-heading"><div><h1>회원 관리</h1><p>가입 심사 · 지역 정보 · 포인트 · 활동 제한 · 업체 등록</p></div><button className="admin-secondary" onClick={()=>setRevision(n=>n+1)}>새로고침</button></div>
+    <div className="admin-list-toolbar"><div className="admin-filter-tabs">{['all','pending','unsubmitted','approved','rejected','restricted'].map(f=><button aria-pressed={f===filter} key={f} onClick={()=>{setFilter(f);setPage(0);setSelected(null)}}>{LABELS[f]}</button>)}</div><form className="admin-list-search" onSubmit={e=>{e.preventDefault();setQ(input.trim());setPage(0);setSelected(null)}}><input placeholder="닉네임·이메일 검색" aria-label="회원 검색" value={input} onChange={e=>setInput(e.target.value)}/><button className="admin-secondary">검색</button></form></div>
+    <p className="admin-list-count">{loading?'불러오는 중':err?'조회 실패':`${Number(total).toLocaleString()}명`}</p><div className="admin-list-table"><table><thead><tr><th>회원</th><th>상태</th><th>신청 지역</th><th>레벨·포인트</th><th>글 / 댓글</th><th>가입일</th><th>관리</th></tr></thead><tbody>
+    {loading?<tr><td colSpan={7} className="admin-loading">불러오는 중입니다.</td></tr>:err?<tr><td colSpan={7}>{err}</td></tr>:rows.length===0?<tr><td colSpan={7}>조건에 맞는 회원이 없습니다.</td></tr>:rows.map(u=><tr key={u.id}><td><strong>{u.nickname}</strong><div className="admin-list-subtitle">{u.email}</div></td><td><span className={`admin-status ${restricted(u)?'draft':'published'}`}>{restricted(u)?'활동 제한':LABELS[u.status]}</span><div className="admin-list-subtitle">{LABELS[u.role]}{u.grandfathered?' · 기존 회원':''}</div></td><td>{u.local_state||'—'} {u.town||''}</td><td>{levelProgress(u.points).current.name}<div className="admin-list-subtitle">{u.points} P</div></td><td>{u.posts} / {u.comments}</td><td>{DATE(u.created_at)}</td><td><button className="admin-secondary" onClick={()=>select(u)}>상세 관리</button></td></tr>)}</tbody></table></div>
+    <div className="admin-pagination"><span>{total?page*LIMIT+1:0}–{Math.min((page+1)*LIMIT,total)} / {total}명</span><div><button className="admin-secondary" disabled={loading||page===0} onClick={()=>setPage(p=>p-1)}>이전</button><button className="admin-secondary" disabled={loading||(page+1)*LIMIT>=total} onClick={()=>setPage(p=>p+1)}>다음</button></div></div>
+    {selected&&<section className="admin-panel mt-5"><div className="admin-page-heading"><div><h2>{selected.nickname} · 회원 상세</h2><p>{selected.email} · {LABELS[selected.role]}</p></div><button className="admin-secondary" onClick={()=>setSelected(null)}>닫기</button></div>
+      <div className="admin-member-detail"><div><strong>가입 신청 정보</strong><p>{selected.local_state||'미입력'} {selected.town||''}</p><p>신청일: {DATE(selected.applied_at)}</p><p>소셜: {selected.social||'미입력'}</p><p className="whitespace-pre-wrap break-words">{selected.introduction||'자기소개 없음'}</p></div><div><strong>활동 현황</strong><p>{selected.points} P · 글 {selected.posts} · 댓글 {selected.comments}</p><p>상태: {restricted(selected)?'활동 제한':LABELS[selected.status]}</p><p>제한 종료: {selected.blocked?'재심사 필요':DATE(selected.suspended_until)}</p></div></div>
+      {!isAdmin(selected)&&<form className="admin-member-action" onSubmit={submit}><h3>회원 운영 조치</h3><label>조치<select value={action} onChange={e=>setAction(e.target.value)}>{['approve','reject','warn','adjust','suspend1','suspend7','block','restore',...(userRole==='super'?['business','ordinary']:[])].filter(a=>!['approve','reject'].includes(a)||selected.status==='pending').map(a=><option key={a} value={a}>{ACTIONS[a]}</option>)}</select></label>{action==='adjust'&&<label>포인트 변화<input type="number" min={-1000} max={1000} value={delta} onChange={e=>setDelta(Number(e.target.value))} required/></label>}<label>처리 사유 (필수)<textarea required rows={2} maxLength={500} value={reason} onChange={e=>setReason(e.target.value)}/></label><button type="submit" disabled={busy||!reason.trim()} className="admin-primary">조치 적용</button><span role="status">{message}</span></form>}
+      {userRole==='super'&&<div className="admin-member-action"><h3>관리 역할 및 담당 지역</h3><label>역할<select value={selected.role} onChange={e=>assignAdminField('role',e.target.value)} disabled={busy}><option value="user">일반회원</option><option value="business" disabled>업체회원 (위 조치로 지정)</option><option value="editor">에디터</option><option value="super">슈퍼관리자</option></select></label><label>담당 지역<select value={selected.region||''} disabled={busy} onChange={e=>assignAdminField('region',e.target.value||null)}><option value="">미지정</option>{REGIONS.map(r=><option key={r.code} value={r.code}>{r.name_ko}</option>)}</select></label></div>}
+      <h3>최근 운영 기록</h3>{historyErr?<p>기록을 불러오지 못했습니다.</p>:!history.length?<p className="admin-list-subtitle">아직 운영 기록이 없습니다.</p>:<ul className="admin-member-history">{history.map(h=><li key={h.id}><strong>{ACTIONS[h.action]||h.action}</strong> {h.delta?h.delta+'P':''} <span>{DATE(h.created_at)}</span><p>{h.reason}</p></li>)}</ul>}
+    </section>}
+  </div>
 }

@@ -6,13 +6,15 @@ import {normalizePreferences, DEFAULT_MEMBER_PREFERENCES} from '../src/lib/membe
 test('community activity points and level boundaries',()=>{
   assert.equal(activityPoints({posts:3,comments:4}),23)
   assert.equal(activityPoints({posts:-1,comments:0}),0)
+  assert.equal(activityPoints({posts:0,comments:0,points:-30}),-30)
+  assert.equal(levelProgress(-30).current.level,1)
   for(const level of MEMBER_LEVELS){
     assert.equal(levelProgress(level.threshold).current.level,level.level)
     if(level.threshold>0)assert.equal(levelProgress(level.threshold-1).current.level,level.level-1)
   }
   assert.equal(levelProgress(10).percent,50)
   assert.equal(levelProgress(10).remaining,10)
-  assert.equal(levelProgress(1000).next,null)
+  assert.equal(levelProgress(2000).next,null)
   assert.equal(levelProgress(99999).percent,100)
   assert.equal(levelProgress(NaN).current.level,1)
 })

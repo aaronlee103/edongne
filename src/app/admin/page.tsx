@@ -14,10 +14,10 @@ const MAX_VIEW_ROWS=20000
 const fmt=(value:number|null)=>value===null?'—':value.toLocaleString('en-US')
 const dateFmt=(value:string)=>new Intl.DateTimeFormat('ko-KR',{month:'short',day:'numeric',timeZone:'America/New_York'}).format(new Date(value))
 const labels:Record<string,string>={'/':'메인 페이지','/realtors':'부동산·리얼터','/builders':'건축·인테리어','/lawyers':'변호사','/mortgage':'주택융자','/movers':'이사','/businesses':'업체 디렉토리','/board':'커뮤니티','/listings':'부동산 매물','/mypage':'마이페이지','/auth':'로그인','/write':'글쓰기','/pricing':'광고 요금','/contact':'문의','/about':'소개','/business-register':'업체 등록','/privacy':'개인정보처리방침','/realestate/ny':'뉴욕 부동산 가이드','/realestate/nj':'뉴저지 부동산 가이드'}
-type Stats={posts:number|null;users:number|null;businesses:number|null;reports:number|null;inquiries:number|null}
+type Stats={posts:number|null;users:number|null;businesses:number|null;reports:number|null;inquiries:number|null;pending:number|null;restricted:number|null}
 type RecentPost={id:string;title:string;category:string;type:string;created_at:string;published:boolean|null;town?:string|null}
 type Analytics=Omit<ReturnType<typeof aggregateViews>,'topPages'>&{partial:boolean;topPages:{path:string;count:number;label:string}[]}
-const initialStats:Stats={posts:null,users:null,businesses:null,reports:null,inquiries:null}
+const initialStats:Stats={posts:null,users:null,businesses:null,reports:null,inquiries:null,pending:null,restricted:null}
 const TYPE_LABELS:Record<string,string>={community:'커뮤니티',notice:'공지',magazine:'매거진'}
 
 function regionFilter(selectedRegion:string){
@@ -83,17 +83,19 @@ export default function AdminDashboard(){
     setStats(initialStats);setRecent([]);setDataLoading(true);setDataError(false);setRecentError(false)
     async function load(){
       try{
-        const [posts,businesses,reports,users,inquiries,latest]=await Promise.all([
+        const [posts,businesses,reports,users,inquiries,latest,pending,restricted]=await Promise.all([
           supabase.from('posts').select('id',{count:'exact',head:true}).or(rf),
           supabase.from('businesses').select('id',{count:'exact',head:true}),
           supabase.from('reports').select('id',{count:'exact',head:true}).eq('status','pending'),
           supabase.from('users').select('id',{count:'exact',head:true}),
           supabase.from('inquiries').select('id',{count:'exact',head:true}).or('status.neq.read,status.is.null'),
           supabase.from('posts').select('id,title,category,type,created_at,published,town').or(rf).order('created_at',{ascending:false}).limit(6),
+          supabase.from('member_access').select('user_id',{count:'exact',head:true}).eq('status','pending'),
+          supabase.from('member_access').select('user_id',{count:'exact',head:true}).or('blocked.eq.true,suspended_until.gt.'+new Date().toISOString()),
         ])
         if(!active)return
-        setStats({posts:posts.error?null:posts.count,users:users.error?null:users.count,businesses:businesses.error?null:businesses.count,reports:reports.error?null:reports.count,inquiries:inquiries.error?null:inquiries.count})
-        setDataError([posts,businesses,reports,users,inquiries].some(r=>!!r.error))
+        setStats({posts:posts.error?null:posts.count,users:users.error?null:users.count,businesses:businesses.error?null:businesses.count,reports:reports.error?null:reports.count,inquiries:inquiries.error?null:inquiries.count,pending:pending.error?null:pending.count,restricted:restricted.error?null:restricted.count})
+        setDataError([posts,businesses,reports,users,inquiries,pending,restricted].some(r=>!!r.error))
         setRecentError(!!latest.error);setRecent((latest.data||[]) as RecentPost[])
       }catch{if(active){setDataError(true);setRecentError(true)}}
       finally{if(active)setDataLoading(false)}
@@ -120,6 +122,8 @@ export default function AdminDashboard(){
     <div className="admin-stats-grid">
       <StatCard label="전체 게시글" value={stats.posts} href="/admin/posts" icon="article"/>
       <StatCard label="가입 회원" value={stats.users} href="/admin/users" icon="users"/>
+      <StatCard label="가입 승인 대기" value={stats.pending} href="/admin/users?status=pending" icon="users" attention/>
+      <StatCard label="활동 제한 회원" value={stats.restricted} href="/admin/users?status=restricted" icon="report" attention/>
       <StatCard label="등록 업체" value={stats.businesses} href="/admin/businesses" icon="business"/>
       <StatCard label="미처리 신고" value={stats.reports} href="/admin/reports" icon="report" attention/>
       <StatCard label="미확인 문의" value={stats.inquiries} href="/admin/inquiries" icon="mail" attention/>

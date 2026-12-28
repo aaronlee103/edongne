@@ -90,6 +90,7 @@ export default function PrivacyPage() {
           </p>
           <p className="mt-1">이메일: <a href="mailto:info@edongne.com" className="text-blue-600 hover:underline">info@edongne.com</a></p>
         </section>
+        <section><h2 className="text-lg font-semibold mb-2 text-gray-900">9. 지역 회원 가입 신청</h2><p>가입 시 주·동네와 선택 제공한 소셜 프로필 및 자기소개, 승인 및 운영 기록을 수집합니다. 심사와 회원 관리에 이용하며 일반 회원에게 공개하지 않습니다.</p></section>
       </div>
     </div>
   )

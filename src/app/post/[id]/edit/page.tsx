@@ -6,6 +6,7 @@ import EditorialImage from '@/components/EditorialImage'
 import { splitEditorialHeadline, editorialTitleOnSave, editorialTitleError, HEADLINE_LIMIT, DECK_LIMIT } from '@/lib/article-presentation'
 import { editorialThumbnail } from '@/lib/editorial-thumbnail'
 import { createClient } from '@/lib/supabase-client'
+import {canEditPost,getMemberStatus,isStaff} from '@/lib/member-governance'
 import { uploadImage } from '@/lib/upload'
 
 import { COMMUNITY_WRITE_CATEGORIES as COMMUNITY_CATEGORIES, communityPostCategory, communityStoredCategory, communityStoredTitle, communityTitleEdition } from '@/lib/community'
@@ -79,10 +80,8 @@ export default function EditPostPage() {
       .eq('id', uid)
       .single()
 
-    const isOwner = post.user_id === uid
-    const isAdmin = profile?.role === 'super' || profile?.role === 'editor'
-
-    if (!isOwner && !isAdmin) {
+    const access = isStaff(profile?.role) ? null : await getMemberStatus(supabase)
+    if (!canEditPost(profile?.role,uid,post)||(!isStaff(profile?.role)&&!access?.can_comment)) {
       alert('수정 권한이 없습니다.')
       router.push(`/post/${postId}`)
       return
@@ -143,7 +142,7 @@ export default function EditPostPage() {
     if(titleError){alert(titleError);return}
     setSaving(true)
 
-    const updateData: any = { category: isMagazine ? category : communityStoredCategory(category), title: postType==='magazine' ? editorialTitleOnSave(title,deck,originalTitle) : isMagazine ? title : communityStoredTitle(title, category, communityTitleEdition(title)), content, published }
+    const updateData: any = { category: isMagazine ? category : communityStoredCategory(category), title: postType==='magazine' ? editorialTitleOnSave(title,deck,originalTitle) : isMagazine ? title : communityStoredTitle(title, category, communityTitleEdition(title)), content, ...(isMagazine?{published}:{}) }
 
     if (isMagazine) {
       updateData.thumbnail = thumbnail || null
@@ -155,13 +154,13 @@ export default function EditPostPage() {
       }
     }
 
-    const { error } = await supabase
+    const { error, data } = await supabase
       .from('posts')
       .update(updateData)
-      .eq('id', postId)
+      .eq('id', postId).select('id').maybeSingle()
 
-    if (error) {
-      alert('수정 실패: ' + error.message)
+    if (error || !data) {
+      alert('수정 실패: ' + (error?.message||'수정 권한이 없습니다.'))
       setSaving(false)
       return
     }
