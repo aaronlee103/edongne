@@ -1,7 +1,6 @@
 /* The winter layer is behind header content, never over the page or controls. */
 .mag-header { position: relative; isolation: isolate; }
-/* Keep the actual brand mark intact. Animate only a separate, full-body mascot
-   using the original December 23 walking and sitting logo artwork. */
+/* Preserve the original static logo. Only the snowflakes animate. */
 .winter-brand-group {
   position: relative; display: flex; align-items: center; gap: 8px;
   justify-self: start; min-width: 0;
@@ -9,77 +8,6 @@
 .winter-brand-group .mag-brand { display: block; flex: none; }
 .winter-brand-group .mag-brand img { display: block; }
 
-/* A tiny private stage in the unused masthead space, never over navigation.
-   The CSS framing shows just the dog from each original logo, without altering
-   the artwork; the hidden portion contains the old wordmark. */
-.winter-companion-stage {
-  display: none; position: absolute; left: calc(100% - 24px); top: 15px;
-  width: 112px; height: 55px; overflow: hidden; pointer-events: none;
-  user-select: none; mix-blend-mode: multiply;
-  --hop-one: 15px; --hop-two: 29px; --hop-three: 43px; --hop-end: 62px;
-  --hop-height: -6px;
-}
-.winter-companion-travel {
-  position: absolute; width: 45px; height: 41px; top: 8px; left: 0;
-  opacity: 0; animation: winter-companion-trip 18s linear infinite;
-}
-.winter-companion-pose {
-  position: absolute; display: block; inset: 0;
-  background-repeat: no-repeat; transform-origin: center bottom;
-}
-.winter-companion-run {
-  background-image: url('/seasonal/edongne-dog-running.webp');
-  background-size: 173px 57.67px;
-  background-position: -19.91px -8.92px;
-  clip-path: polygon(0 0,100% 0,100% 24%,89% 24%,89% 100%,0 100%);
-  animation: winter-companion-run-pose 18s steps(1,end) infinite;
-}
-.winter-companion-sit {
-  width: 40.4px; left: 2.3px; right: auto;
-  background-image: url('/seasonal/edongne-dog-sitting.webp');
-  background-size: 175.65px 58.55px;
-  background-position: -24.26px -8.09px;
-  clip-path: polygon(0 0,100% 0,100% 24%,84% 24%,84% 100%,0 100%);
-  opacity: 0; animation: winter-companion-sit-pose 18s steps(1,end) infinite;
-}
-@keyframes winter-companion-trip {
-  0%, 3%, 100% { transform: translate3d(-48px,0,0); opacity: 0; }
-  8% { transform: translate3d(0,0,0); opacity: 1; }
-  12% { transform: translate3d(var(--hop-one),var(--hop-height),0); opacity: 1; animation-timing-function: ease-in; }
-  16% { transform: translate3d(var(--hop-two),0,0); opacity: 1; animation-timing-function: ease-out; }
-  20% { transform: translate3d(var(--hop-three),var(--hop-height),0); opacity: 1; animation-timing-function: ease-in; }
-  24%, 35% { transform: translate3d(var(--hop-end),0,0); opacity: 1; }
-  39% { transform: translate3d(var(--hop-three),var(--hop-height),0); opacity: 1; animation-timing-function: ease-in; }
-  43% { transform: translate3d(var(--hop-two),0,0); opacity: 1; animation-timing-function: ease-out; }
-  47% { transform: translate3d(var(--hop-one),var(--hop-height),0); opacity: 1; animation-timing-function: ease-in; }
-  51% { transform: translate3d(0,0,0); opacity: 1; }
-  56% { transform: translate3d(-48px,0,0); opacity: 0; }
-}
-@keyframes winter-companion-run-pose {
-  0% { opacity: 1; transform: scaleX(1); }
-  24% { opacity: 0; transform: scaleX(1); }
-  35% { opacity: 1; transform: scaleX(-1); }
-  56%, 100% { opacity: 1; transform: scaleX(1); }
-}
-@keyframes winter-companion-sit-pose {
-  0% { opacity: 0; }
-  24% { opacity: 1; }
-  35%, 100% { opacity: 0; }
-}
-@media (min-width: 1100px) {
-  .winter-companion-stage { display: block; }
-  .winter-brand-group--season .winter-motion-toggle { align-self: flex-start; margin-top: 0; }
-}
-/* Shorter stage on roomy phones, no overlap with search or edition controls. */
-@media (min-width: 390px) and (max-width: 700px) {
-  .winter-companion-stage {
-    display: block; left: calc(100% + 2px); top: 0;
-    width: 56px; height: 46px;
-    --hop-one: 2px; --hop-two: 5px; --hop-three: 8px; --hop-end: 10px;
-    --hop-height: -4px;
-  }
-  .winter-companion-travel { top: 4px; }
-}
 .winter-snow {
   position: absolute; z-index: -1; inset: 0 0 auto;
   height: 140px; overflow: hidden; pointer-events: none;
@@ -120,6 +48,6 @@
   .winter-flake:nth-child(odd) { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .winter-snow, .winter-motion-toggle, .winter-companion-stage { display: none; }
-  .winter-companion-travel, .winter-companion-pose, .winter-flake { animation: none; }
+  .winter-snow, .winter-motion-toggle { display: none; }
+  .winter-flake { animation: none; }
 }
