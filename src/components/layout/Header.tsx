@@ -2,6 +2,7 @@
 
 import Link from 'next/link'
 import { SocialHeaderLinks } from './SocialFollow'
+import WinterBrand from './WinterBrand'
 import { useState, useEffect } from 'react'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import { createClient } from '@/lib/supabase-client'
@@ -56,7 +57,7 @@ export default function Header() {
       {user?<><Link href="/mypage">마이페이지</Link>{['super','editor'].includes(role)&&<Link href="/admin">관리</Link>}<button onClick={logout}>로그아웃</button></>:<Link href="/auth">로그인</Link>}
     </div></div></div>
     <div className="mag-wrap mag-masthead">
-      <Link href="/" className="mag-brand"><img src="/logo.svg" alt="이동네" width="139" height="58"/></Link>
+      <WinterBrand/>
       <nav className="mag-editions" aria-label="지역 매거진">
         {EDITIONS.map(e=><Link key={e.value} href={path==='/board'?boardHref(e.value,communityCategory(params.get('cat')).key):editionHref('/',e.value)} className={edition===e.value?'selected':''} aria-current={edition===e.value?'page':undefined}>{e.label}<span>{e.english}</span></Link>)}
       </nav>
