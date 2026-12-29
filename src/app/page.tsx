@@ -23,6 +23,7 @@ export function generateMetadata({ searchParams }: { searchParams: Params }): Me
 }
 export default async function Home({ searchParams }: { searchParams: Params }) {
   const edition = parseEdition(param(searchParams, 'edition'))
+  const page = Math.max(1,Math.min(1000,Math.floor(Number(param(searchParams,'page')))||1))
   const search = param(searchParams, 'search').trim().slice(0, 100)
   const town = param(searchParams, 'town').slice(0, 60)
   const section = param(searchParams, 'section')
@@ -33,7 +34,7 @@ export default async function Home({ searchParams }: { searchParams: Params }) {
   // The town-directory page has no article feed, so skip database access.
   if (section === 'town' && !town && !search) {
     return <HomeContent posts={[]} allPosts={[]} questions={[]} sponsors={[]} edition={edition}
-      category={category} search={search} town={town} section={section} failed={false} />
+      category={category} search={search} town={town} section={section} failed={false} page={page} />
   }
 
   async function loadArticles(): Promise<{ posts: MagazinePost[]; failed: boolean }> {
@@ -85,12 +86,12 @@ export default async function Home({ searchParams }: { searchParams: Params }) {
   const ordered = edition !== 'all' && showHome
     ? [...filtered.filter(p => classifyEdition(p) === edition), ...filtered.filter(p => classifyEdition(p) !== edition)]
     : filtered
-  // Only the feature uses a summary; do not serialize 120–300 unused
-  // descriptions to the browser when it displays just cards.
+  // HomeContent stays on the server; keep just the featured summary.
   const feature = showHome ? (edition==='all'
     ? ordered.find(p=>p.category==='editor')||ordered[0]
     : ordered.find(p=>classifyEdition(p)===edition&&p.category==='editor')||ordered.find(p=>classifyEdition(p)===edition)||ordered[0]) : undefined
   for (const p of raw) if (p.id !== feature?.id) delete p.content
   return <HomeContent posts={ordered} allPosts={raw} questions={questions} sponsors={sponsors} edition={edition}
-    category={category} search={search} town={town} section={section} failed={failed} />
+    category={category} search={search} town={town} section={section} failed={failed} page={page} />
 }
+

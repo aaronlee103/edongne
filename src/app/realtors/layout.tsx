@@ -1,5 +1,4 @@
 import { Metadata } from 'next'
-import { createServerSupabase } from '@/lib/supabase-server'
 
 export const revalidate = 300 // 5분마다 재생성
 
@@ -16,28 +15,8 @@ export const metadata: Metadata = {
   },
 }
 
-export default async function RealtorsLayout({ children }: { children: React.ReactNode }) {
-  const supabase = createServerSupabase()
-  const { data: businesses } = await supabase
-    .from('businesses')
-    .select('id, kor_name, specialty, region, area')
-    .eq('type', 'realtor')
-    .or('status.is.null,status.eq.active')
-    .order('sort_priority', { ascending: false })
-    .limit(30)
-
-  const itemListJsonLd = {
-    '@context': 'https://schema.org',
-    '@type': 'ItemList',
-    name: '부동산 에이전트',
-    itemListElement: (businesses || []).map((biz, i) => ({
-      '@type': 'ListItem',
-      position: i + 1,
-      url: `${SITE_URL}/business/${biz.id}`,
-      name: biz.kor_name,
-    })),
-  }
-
+export default function RealtorsLayout({ children }: { children: React.ReactNode }) {
+  // ItemList structured data now comes from the same public directory query.
   const breadcrumbJsonLd = {
     '@context': 'https://schema.org',
     '@type': 'BreadcrumbList',
@@ -49,9 +28,9 @@ export default async function RealtorsLayout({ children }: { children: React.Rea
 
   return (
     <>
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(itemListJsonLd) }} />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbJsonLd) }} />
       {children}
     </>
   )
 }
+

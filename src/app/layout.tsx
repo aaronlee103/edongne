@@ -1,5 +1,4 @@
 import type { Metadata } from 'next'
-import { cookies, headers } from 'next/headers'
 import './globals.css'
 import './member.css'
 import { SOCIAL_CHANNELS } from '@/lib/social'
@@ -11,9 +10,9 @@ import { REGIONS, DEFAULT_REGION, getRegion } from '@/lib/regions'
 
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || 'https://www.edongne.com'
 
-export async function generateMetadata(): Promise<Metadata> {
-  const h = await headers()
-  const regionCode = h.get('x-region') || DEFAULT_REGION
+export function generateMetadata(): Metadata {
+  // NY/NJ is the only legacy region; editions are selected by URL.
+  const regionCode = DEFAULT_REGION
   const region = getRegion(regionCode)
 
   // Per-region branding
@@ -97,28 +96,14 @@ export async function generateMetadata(): Promise<Metadata> {
   }
 }
 
-export default async function RootLayout({
+export default function RootLayout({
   children,
 }: {
   children: React.ReactNode
 }) {
-  // Region resolution priority:
-  //   1. x-region header (set by middleware — most authoritative)
-  //   2. edongne_region cookie (user's saved preference)
-  //   3. DEFAULT_REGION
-  const h = await headers()
-  const cookieStore = await cookies()
-  const headerRegion = h.get('x-region')
-  const cookieRegion = cookieStore.get('edongne_region')?.value
-  const initialRegion = headerRegion || cookieRegion || DEFAULT_REGION
-
-  // Geo signal — used by GeoRegionPrompt to ask the user once if they're
-  // visiting from a different region than the one currently shown.
-  const geoRegion = h.get('x-geo-region') || null
-  const regionSource = h.get('x-region-source') || 'default'
-  const host = h.get('x-host') || h.get('host') || ''
-  // Only show the prompt on the apex/www domain — not on dedicated subdomains.
-  const isApex = host === 'edongne.com' || host === 'www.edongne.com' || host.startsWith('localhost')
+  // No per-request cookies or headers are needed for the single NY/NJ
+  // region. Public layouts can now be prerendered without personal data.
+  const initialRegion = DEFAULT_REGION
 
   // Organization + WebSite JSON-LD (홈페이지 전체)
   const organizationJsonLd = {
@@ -174,11 +159,10 @@ export default async function RootLayout({
         <GoogleAnalytics />
         <PageTracker />
         <RegionProvider initialRegion={initialRegion}>
-          <SiteChrome geoPrompt={isApex && geoRegion && geoRegion !== initialRegion ? {
-            currentRegion: initialRegion, geoRegion, regionSource,
-          } : undefined}>{children}</SiteChrome>
+          <SiteChrome>{children}</SiteChrome>
         </RegionProvider>
       </body>
     </html>
   )
 }
+

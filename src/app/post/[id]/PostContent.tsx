@@ -11,7 +11,7 @@ import { useState, useEffect, useMemo } from 'react'
 import { useParams, useRouter } from 'next/navigation'
 import {canEditPost,isStaff,getMemberStatus,memberStatusMessage,type MemberStatus} from '@/lib/member-governance'
 import { createClient } from '@/lib/supabase-client'
-import { classifyEdition, editionHref, EDITION_LABELS, CATEGORY_LABELS, compactHeadline, articleMatches, type Edition } from '@/lib/editions'
+import { classifyEdition, editionHref, EDITION_LABELS, CATEGORY_LABELS, compactHeadline, type Edition } from '@/lib/editions'
 import { splitEditorialHeadline, editorialDeckPreview, renderEditorialBody, stripLeadingThumbnailImage } from '@/lib/article-presentation'
 import { editorialThumbnail, type EditorialPost } from '@/lib/editorial-thumbnail'
 import { boardHref, communityTitle, communityCategory, communityPostCategory, relativeDate } from '@/lib/community'
@@ -90,6 +90,8 @@ export default function PostContent({ initialPost }: { initialPost?: any }) {
   const [negative,setNegative]=useState(false)
   const [negativeCount,setNegativeCount]=useState(0)
   const [comments,setComments]=useState<any[]>([])
+  const [commentCount,setCommentCount]=useState(0)
+  const [commentRefresh,setCommentRefresh]=useState(0)
   const [commentsLoading,setCommentsLoading]=useState(true)
   const [commentsError,setCommentsError]=useState(false)
   const [commentText,setCommentText]=useState('')
@@ -121,11 +123,6 @@ export default function PostContent({ initialPost }: { initialPost?: any }) {
     let active=true
     if(initialPost){setPost(initialPost);setLoading(false)}
     else supabase.from('posts').select('*, users(nickname, avatar_animal, avatar_type, avatar_path), votes(value)').eq('id',postId).single().then(({data})=>{if(active){setPost(data||null);setLoading(false)}})
-    setCommentsLoading(true)
-    setCommentsError(false)
-    supabase.from('comments').select('*, users(nickname, avatar_animal, avatar_type, avatar_path)').eq('post_id',postId).eq('moderation_hidden',false).order('created_at',{ascending:true}).then(({data,error})=>{
-      if(active){setComments(data||[]);setCommentsError(!!error);setCommentsLoading(false)}
-    })
     async function loadEngagement(){
       try{
         const [session,votes]=await Promise.all([
@@ -140,10 +137,12 @@ export default function PostContent({ initialPost }: { initialPost?: any }) {
         setNegative(!!currentUser&&!!votes.data?.some(v=>v.user_id===currentUser.id&&v.value===-1))
         setLiked(!!currentUser&&!!votes.data?.some(v=>v.user_id===currentUser.id&&v.value===1))
         if(currentUser){
-          const {data}=await supabase.from('users').select('role').eq('id',currentUser.id).single()
           await supabase.rpc('record_member_visit')
           const member=await getMemberStatus(supabase)
-          if(active){setRole(data?.role||'user');setAccess(member)}
+          // The membership RPC already returns the user's server-derived role.
+          // Preserve the admin edit UI if that RPC is temporarily unavailable.
+          const fallback=member?null:await supabase.from('users').select('role').eq('id',currentUser.id).single()
+          if(active){setRole(member?.role||fallback?.data?.role||'user');setAccess(member)}
         }
       }catch{if(active)setLikeCount(null)}finally{if(active)setAuthReady(true)}
     }
@@ -157,18 +156,11 @@ export default function PostContent({ initialPost }: { initialPost?: any }) {
     setRelatedLoading(true)
     async function loadRelated(){
       try{
-        const region=post.region||'ny'
-        const regionFilter=region==='all'?null:region==='ny'?'region.eq.ny,region.eq.all,region.is.null':`region.eq.${region},region.eq.all`
-        function base(){
-          let q=supabase.from('posts').select('id,title,thumbnail,created_at,category,town').eq('type','magazine').neq('id',postId).or('published.is.null,published.eq.true')
-          if(regionFilter)q=q.or(regionFilter)
-          return q.order('created_at',{ascending:false})
-        }
-        const [same,latest]=await Promise.all([base().eq('category',post.category).limit(24),base().limit(32)])
-        if(!active)return
-        const candidates=[...new Map([...(same.data||[]),...(latest.data||[])].map(p=>[p.id,p])).values()].filter(p=>articleMatches(p,edition))
-        const priority=(p:RelatedPost)=>(edition!=='all'&&classifyEdition(p)===edition?2:0)+(p.category===post.category?1:0)
-        setRelatedPosts(candidates.sort((a,b)=>priority(b)-priority(a)||Date.parse(b.created_at)-Date.parse(a.created_at)).slice(0,4).map(p=>({...p,thumbnail:editorialThumbnail(p)})))
+        const qs=new URLSearchParams({id:postId,category:post.category,edition})
+        const response=await fetch('/api/related-articles?'+qs.toString(),{signal:AbortSignal.timeout(8000)})
+        if(!response.ok)throw new Error('관련 기사 조회 실패')
+        const data=await response.json() as RelatedPost[]
+        if(active)setRelatedPosts(data)
       }catch{if(active)setRelatedPosts([])}finally{if(active)setRelatedLoading(false)}
     }
     loadRelated()
@@ -176,6 +168,21 @@ export default function PostContent({ initialPost }: { initialPost?: any }) {
   },[postId,isMagazine,post?.category,post?.region,edition])
 
   useEffect(()=>setCommentLimit(prefs.commentsPerPage),[postId,prefs.commentsPerPage])
+  // Read only the selected number of comments (and an exact total), with
+  // stable ordering and stale-request protection when paging or editing.
+  useEffect(()=>{
+    let active=true
+    setCommentsLoading(true);setCommentsError(false)
+    supabase.from('comments').select('id,user_id,content,created_at,updated_at,users(nickname,avatar_animal,avatar_type,avatar_path)',{count:'exact'})
+      .eq('post_id',postId).eq('moderation_hidden',false)
+      .order('created_at',{ascending:true}).order('id',{ascending:true})
+      .limit(commentLimit).abortSignal(AbortSignal.timeout(8000))
+      .then(({data,error,count})=>{
+        if(active){if(!error){setComments(data||[]);setCommentCount(count??data?.length??0)}setCommentsError(!!error);setCommentsLoading(false)}
+      },()=>{if(active){setCommentsError(true);setCommentsLoading(false)}})
+    return ()=>{active=false}
+  },[postId,commentLimit,commentRefresh,supabase])
+
   const memberIds=useMemo(()=>[post?.user_id,...comments.slice(0,commentLimit).map(c=>c.user_id)],[post?.user_id,comments,commentLimit])
   useEffect(()=>{let active=true;if(!isMagazine&&post?.type==='community'&&prefs.showLevels)publicMemberActivities(supabase,memberIds).then(data=>{if(active)setActivities(data)});else setActivities({});return()=>{active=false}},[isMagazine,post?.type,memberIds,prefs.showLevels,supabase])
   useEffect(()=>{
@@ -256,9 +263,7 @@ export default function PostContent({ initialPost }: { initialPost?: any }) {
     else router.push(isMagazine?editionHref('/',edition):boardHref(edition,communityPostCategory(post)))
   }
   async function fetchComments(){
-    const {data,error}=await supabase.from('comments').select('*, users(nickname, avatar_animal, avatar_type, avatar_path)').eq('post_id',postId).eq('moderation_hidden',false).order('created_at',{ascending:true})
-    if(data)setComments(data)
-    setCommentsError(!!error)
+    setCommentRefresh(n=>n+1)
   }
   async function handleComment(e:React.FormEvent){
     e.preventDefault()
@@ -305,7 +310,7 @@ export default function PostContent({ initialPost }: { initialPost?: any }) {
                 <div>{!(isMagazine&&author==='이동네')&&<strong className="member-author-inline">{author}{!isMagazine&&prefs.showLevels&&activities[post.user_id]&&<MemberBadge points={activityPoints(activities[post.user_id])}/>}</strong>}<time dateTime={post.created_at}>{date}</time></div>
               </div>
               <div className="article-meta-actions">
-                <a href="#article-comments" className="article-comment-jump"><Bubble/><span>{commentLabel}{(commentsLoading||commentsError)?'':` ${comments.length}`}</span></a>
+                <a href="#article-comments" className="article-comment-jump"><Bubble/><span>{commentLabel}{(commentsLoading||commentsError)?'':` ${commentCount}`}</span></a>
                 {!isMagazine&&<button type="button" className="community-report-link" disabled={reported||!authReady} onClick={()=>{if(!user){router.push(authPath);return}setReportOpen(v=>!v);setReportMessage('')}}>{reported?'신고 접수됨':'신고'}</button>}
                 {canEdit&&<><Link href={`/post/${postId}/edit`}>수정</Link><button type="button" onClick={handleDelete} className="article-delete">숨김</button></>}
               </div>
@@ -326,7 +331,7 @@ export default function PostContent({ initialPost }: { initialPost?: any }) {
           <div className="article-engagement">
             <button type="button" onClick={()=>handleVote(1)} disabled={likeLoading||!authReady} aria-pressed={liked} className={`article-engagement-button ${liked?'liked':''}`}><Heart filled={liked}/> 좋아요 {likeCount===null?'':likeCount}</button>
             {!isMagazine&&<button type="button" onClick={()=>handleVote(-1)} disabled={likeLoading||!authReady} aria-pressed={negative} className="article-engagement-button">비추천 {negativeCount}</button>}
-            <a href="#article-comments" className="article-engagement-button"><Bubble/> {commentLabel} {(commentsLoading||commentsError)?'':comments.length}</a>
+            <a href="#article-comments" className="article-engagement-button"><Bubble/> {commentLabel} {(commentsLoading||commentsError)?'':commentCount}</a>
             <button type="button" className="article-engagement-button" onClick={toggleBookmark} disabled={!authReady||bookmarkBusy||bookmarked===null} aria-pressed={bookmarked===true}>{bookmarked?"★ 저장됨":"☆ 저장"}</button>
             <ShareTools id={postId} title={primary.headline}/>
           </div>
@@ -335,7 +340,7 @@ export default function PostContent({ initialPost }: { initialPost?: any }) {
         </article>
 
         <section id="article-comments" className="article-comments">
-          <div className="article-comments-heading"><h2>{commentLabel}{(commentsLoading||commentsError)?'':` ${comments.length}`}</h2><span>{isMagazine?'기사에 대한 의견을 나눠보세요.':'이웃에게 경험과 의견을 나눠주세요.'}</span></div>
+          <div className="article-comments-heading"><h2>{commentLabel}{(commentsLoading||commentsError)?'':` ${commentCount}`}</h2><span>{isMagazine?'기사에 대한 의견을 나눠보세요.':'이웃에게 경험과 의견을 나눠주세요.'}</span></div>
           <form onSubmit={handleComment} className="article-comment-form">
             {!authReady?<p>로그인 상태를 확인하고 있습니다.</p>:user&&!access?.can_comment?<div className="article-comment-signin"><div><strong>댓글 활동 권한 안내</strong><p>{memberStatusMessage(access)}</p></div><Link href={access?.status==='approved'?'/mypage':'/join'} className="community-outline">확인</Link></div>:user?<><label className="sr-only" htmlFor="article-comment">댓글 내용</label><textarea id="article-comment" value={commentText} onChange={e=>setCommentText(e.target.value)} placeholder="의견을 남겨보세요." maxLength={2000} rows={3}/><div><span>{commentText.length}/2000</span><button type="submit" disabled={!commentText.trim()||commentLoading} className="community-primary">{commentLoading?'작성 중...':commentLabel+' 작성'}</button></div></>:<div className="article-comment-signin"><div><strong>{commentLabel}을 남겨보세요</strong><p>로그인하고 이웃들과 이야기하세요.</p></div><Link href={authPath} className="community-primary">로그인</Link></div>}
           </form>
@@ -345,7 +350,7 @@ export default function PostContent({ initialPost }: { initialPost?: any }) {
             {comment.updated_at&&<small className="member-note">수정됨</small>}
             <div className="article-comment-meta">{user&&user.id===comment.user_id&&access?.can_comment&&<><button className="community-text-link" onClick={()=>{setEditingComment(comment.id);setEditCommentText(comment.content)}}>수정</button><button className="community-text-link" disabled={commentBusy} onClick={()=>updateComment(comment.id,true)}>삭제</button></>}{user&&isStaff(role)&&user.id!==comment.user_id&&<button className="community-text-link" disabled={commentBusy} onClick={()=>updateComment(comment.id,true)}>숨김</button>}{user&&user.id!==comment.user_id&&<button className="community-text-link" onClick={()=>reportComment(comment.id)}>신고</button>}</div></div>
           </div>)}
-          {!commentsLoading&&!commentsError&&comments.length>commentLimit&&<button type="button" className="member-secondary" onClick={()=>setCommentLimit(n=>n+prefs.commentsPerPage)}>댓글 더 보기 ({Math.min(commentLimit,comments.length)}/{comments.length})</button>}
+          {!commentsLoading&&!commentsError&&commentCount>commentLimit&&<button type="button" className="member-secondary" onClick={()=>setCommentLimit(n=>n+prefs.commentsPerPage)}>댓글 더 보기 ({Math.min(commentLimit,commentCount)}/{commentCount})</button>}
         </section>
 
         <div className="article-bottom-navigation"><Link href={backLink} className="community-outline">← {isMagazine?'기사 더 보기':'게시판으로'}</Link>{!isMagazine&&<Link href={editionHref('/write',edition,{category:communityCategory(displayCategory).key==='all'?undefined:displayCategory})} className="community-primary">글쓰기</Link>}</div>
@@ -356,3 +361,4 @@ export default function PostContent({ initialPost }: { initialPost?: any }) {
     </div>
   </div>
 }
+

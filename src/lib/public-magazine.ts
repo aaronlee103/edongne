@@ -15,7 +15,7 @@ export function publicClient() {
 
 export function publicMagazineQuery(client = publicClient()) {
   return client.from('posts').select(POST_SELECT)
-    .eq('type', 'magazine').or('published.is.null,published.eq.true')
+    .eq('type', 'magazine').or('published.is.null,published.eq.true').eq('moderation_hidden',false)
     .or('region.eq.ny,region.eq.all,region.is.null')
     .order('created_at', { ascending: false })
 }
@@ -25,7 +25,7 @@ export const latestPublicMagazine = unstable_cache(async (category: string, limi
   if (category !== 'all') {
     query = category === 'homecare' ? query.in('category', ['living', 'construction']) : query.eq('category', category)
   }
-  const { data, error } = await query.limit(limit)
+  const { data, error } = await query.limit(limit).abortSignal(AbortSignal.timeout(8000))
   // A failed request must not become a cached empty success.
   if (error) throw new Error('매거진 조회 실패: ' + error.code)
   return (data || []).map(p => ({ ...p, content: stripMarkdown(p.content || '').slice(0, 210) }))
@@ -33,7 +33,7 @@ export const latestPublicMagazine = unstable_cache(async (category: string, limi
 
 export const latestPublicQuestions = unstable_cache(async () => {
   const { data, error } = await publicClient().from('posts').select('id,title,category,created_at')
-    .eq('type', 'community').eq('category', 'qna')
+    .eq('type', 'community').eq('category', 'qna').eq('moderation_hidden',false)
     .or('published.is.null,published.eq.true').or('region.eq.ny,region.eq.all,region.is.null')
     .order('created_at', { ascending: false }).limit(40)
   if (error) throw new Error('질문 조회 실패: ' + error.code)
@@ -65,3 +65,15 @@ export const activePublicSponsors = unstable_cache(async (today: string) => {
       : []
   })
 }, ['public-sponsors-v1'], { revalidate: 30 })
+
+
+// Reusable candidate sets keyed by category, rather than article ID.
+export const relatedPublicCandidates=unstable_cache(async (category:string)=>{
+  const db=publicClient()
+  const base=()=>db.from('posts').select('id,title,thumbnail,created_at,category,town')
+    .eq('type','magazine').or('published.is.null,published.eq.true').eq('moderation_hidden',false)
+    .or('region.eq.ny,region.eq.all,region.is.null').order('created_at',{ascending:false})
+  const [same,latest]=await Promise.all([base().eq('category',category).limit(25).abortSignal(AbortSignal.timeout(6500)),base().limit(33).abortSignal(AbortSignal.timeout(6500))])
+  if(same.error||latest.error)throw new Error('관련 기사 조회 실패')
+  return [...new Map([...(same.data||[]),...(latest.data||[])].map(p=>[p.id,p])).values()]
+},['related-public-v1'],{revalidate:30})

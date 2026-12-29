@@ -2,7 +2,7 @@
 
 import { Suspense, type ReactNode } from 'react'
 import { usePathname } from 'next/navigation'
-import Header from './Header'
+import Header, { HeaderFallback } from './Header'
 import Footer from './Footer'
 import GeoRegionPrompt from '@/components/GeoRegionPrompt'
 
@@ -16,9 +16,10 @@ export default function SiteChrome({ children, geoPrompt }: Props) {
   const pathname = usePathname()
   if (pathname === '/admin' || pathname?.startsWith('/admin/')) return <>{children}</>
   return <>
-    <Suspense fallback={null}><Header /></Suspense>
+    <Suspense fallback={<HeaderFallback/>}><Header /></Suspense>
     <main className="flex-1">{children}</main>
     <Footer />
     {geoPrompt && <GeoRegionPrompt {...geoPrompt} />}
   </>
 }
+

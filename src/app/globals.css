@@ -99,7 +99,7 @@ body {
 .mag-expert-box{background:var(--mag-warm);padding:22px;display:grid;grid-template-columns:1fr auto;gap:18px;align-items:center;border-radius:4px}.mag-expert-box h3{margin:0 0 8px;font-size:19px;letter-spacing:-.05em;font-weight:750}.mag-expert-box p{color:#63635e;font-size:14px}
 .mag-expert-options{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}.mag-expert-options a{padding:13px 8px;border:1px solid var(--mag-line);font-size:14px;border-radius:4px;text-align:center}
 .mag-feed{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:26px 22px;margin-bottom:30px}.mag-feed .mag-story{border-bottom:1px solid var(--mag-line);padding-bottom:16px}
-.mag-pagination{display:flex;align-items:center;justify-content:center;gap:14px;margin:24px 0;font-size:14px}.mag-pagination button{border:1px solid var(--mag-line);padding:8px 15px;border-radius:4px}.mag-pagination button:disabled{opacity:.4;cursor:not-allowed}
+.mag-pagination{display:flex;align-items:center;justify-content:center;gap:14px;margin:24px 0;font-size:14px}.mag-pagination button,.mag-pagination a{border:1px solid var(--mag-line);padding:8px 15px;border-radius:4px}.mag-pagination button:disabled{opacity:.4;cursor:not-allowed}
 .mag-no-results,.mag-warning{padding:24px 0;color:var(--mag-muted);font-size:15px}.mag-warning{color:#934923}.mag-no-results a{text-decoration:underline}.mag-results{margin:24px 0 40px}.mag-town-intro{padding:24px;background:var(--mag-warm);margin-bottom:28px}.mag-town-intro h2{font-size:26px;font-weight:750}.mag-town-intro p{margin:8px 0 16px;color:var(--mag-muted)}.mag-search-summary{margin:0 0 18px;color:var(--mag-muted)}
 @media(max-width:1050px){
 .mag-wrap{width:calc(100% - 56px)}.mag-editions{gap:23px}.mag-mainnav{gap:22px}.mag-feature{display:block;padding-right:23px}.mag-photo.feature-image{aspect-ratio:1.85;margin-bottom:14px}.mag-feature h2{font-size:31px}.mag-lead-grid{grid-template-columns:1.6fr 1fr}.mag-market{padding:0 15px}.mag-market small{font-size:12px}.mag-story h3{font-size:16px}.mag-head-actions{gap:10px}}
@@ -336,3 +336,4 @@ body {
   .footer-social{padding:22px 0}
 }
 @media(max-width:360px){.social-follow--footer .social-follow-links{grid-template-columns:1fr}.social-header a{width:34px}.mag-toplinks{gap:7px}}
+
