@@ -47,11 +47,16 @@ export default function WinterBrand() {
   }
 
   return <>
-    <div className="winter-brand-group">
-      <Link href="/" className={motionOn ? 'mag-brand winter-brand--moving' : 'mag-brand'}>
-        <img className="winter-brand-wordmark" src="/logo.svg" alt="이동네" width="139" height="58"/>
-        {motionOn && <img className="winter-brand-mascot" src="/logo.svg" alt="" aria-hidden="true" width="139" height="58" draggable={false}/>}
+    <div className={winter ? 'winter-brand-group winter-brand-group--season' : 'winter-brand-group'}>
+      <Link href="/" className="mag-brand">
+        <img src="/logo.svg" alt="이동네" width="139" height="58"/>
       </Link>
+      {motionOn && <div className="winter-companion-stage" aria-hidden="true">
+        <div className="winter-companion-travel">
+          <span className="winter-companion-pose winter-companion-run"/>
+          <span className="winter-companion-pose winter-companion-sit"/>
+        </div>
+      </div>}
       {winter && <button type="button" className="winter-motion-toggle" onClick={toggleSnow}
         aria-label={paused ? '겨울 효과 켜기' : '겨울 효과 끄기'} aria-pressed={!paused}
         title={paused ? '겨울 효과 켜기' : '겨울 효과 끄기'}>
