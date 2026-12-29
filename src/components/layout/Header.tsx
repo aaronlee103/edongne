@@ -10,34 +10,56 @@ import { EDITIONS, parseEdition, editionHref } from '@/lib/editions'
 import { boardHref, communityCategory } from '@/lib/community'
 
 export default function Header() {
+  const params=useSearchParams()
+  return <HeaderView params={params}/>
+}
+
+// Static pages keep a complete masthead while the query-aware header hydrates.
+export function HeaderFallback() {
+  return <HeaderView params={new URLSearchParams()} authEnabled={false}/>
+}
+function HeaderView({params,authEnabled=true}:{params:Pick<URLSearchParams,'get'>;authEnabled?:boolean}) {
   const [menuOpen,setMenuOpen]=useState(false)
   const [searchOpen,setSearchOpen]=useState(false)
   const [search,setSearch]=useState('')
   const [user,setUser]=useState<any>(null)
   const [role,setRole]=useState('user')
-  const params=useSearchParams()
   const path=usePathname()
   const router=useRouter()
   const edition=parseEdition(params.get('edition'))
   const category=params.get('category')||'all'
   const section=params.get('section')||''
   useEffect(()=>{
+    if(!authEnabled)return
     const supabase=createClient()
     let active=true
+    let currentId:string|null|undefined
+    let loadedAt=0
+    let generation=0
     const update=async(session:any)=>{
       if(!active)return
       const next=session?.user||null
+      const id=next?.id||null
       setUser(next)
-      setRole('user')
-      if(next){
-        const {data}=await supabase.from('users').select('role').eq('id',next.id).single()
-        if(active&&data?.role)setRole(data.role)
+      // INITIAL_SESSION and SIGNED_IN/TOKEN_REFRESHED can fire back-to-back.
+      // Keep the same user's role during refresh; never retain another user's.
+      if(id===currentId&&Date.now()-loadedAt<60_000)return
+      if(id!==currentId)setRole('user')
+      currentId=id
+      loadedAt=Date.now()
+      const revision=++generation
+      if(!id)return
+      const {data,error}=await supabase.from('users').select('role').eq('id',id).single()
+      if(active&&revision===generation){
+        if(error)loadedAt=0
+        setRole(data?.role||'user')
       }
     }
-    supabase.auth.getSession().then(({data})=>update(data.session))
+    // INITIAL_SESSION already supplies the initial session. Defer DB work
+    // out of the Supabase auth callback to avoid locking the auth client.
     const {data:{subscription}}=supabase.auth.onAuthStateChange((_event,session)=>{setTimeout(()=>update(session),0)})
     return ()=>{active=false;subscription.unsubscribe()}
-  },[])
+  },[authEnabled])
   useEffect(()=>{setMenuOpen(false);setSearchOpen(false)},[path,edition,category,section])
   const nav=[
     {label:'홈',href:editionHref('/',edition),active:path==='/'&&category==='all'&&!section&&!params.get('search')},
@@ -59,7 +81,7 @@ export default function Header() {
     <div className="mag-wrap mag-masthead">
       <WinterBrand/>
       <nav className="mag-editions" aria-label="지역 매거진">
-        {EDITIONS.map(e=><Link key={e.value} href={path==='/board'?boardHref(e.value,communityCategory(params.get('cat')).key):editionHref('/',e.value)} className={edition===e.value?'selected':''} aria-current={edition===e.value?'page':undefined}>{e.label}<span>{e.english}</span></Link>)}
+        {EDITIONS.map(e=><Link prefetch={false} key={e.value} href={path==='/board'?boardHref(e.value,communityCategory(params.get('cat')).key):editionHref('/',e.value)} className={edition===e.value?'selected':''} aria-current={edition===e.value?'page':undefined}>{e.label}<span>{e.english}</span></Link>)}
       </nav>
       <div className="mag-head-actions">
         <button type="button" className="mag-search-toggle" onClick={()=>setSearchOpen(v=>!v)} aria-expanded={searchOpen} aria-label="기사 검색"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5" strokeLinecap="round"/></svg><span>검색</span></button>
@@ -67,7 +89,7 @@ export default function Header() {
         <button type="button" className="mag-menu" aria-label="추가 메뉴" aria-expanded={menuOpen} onClick={()=>setMenuOpen(v=>!v)}>☰</button>
       </div>
     </div>
-    <div className="mag-nav-border"><nav className="mag-wrap mag-mainnav" aria-label="부동산 카테고리">{nav.map(item=><Link href={item.href} key={item.label} className={item.active?'active':''} aria-current={item.active?'page':undefined}>{item.label}</Link>)}</nav></div>
+    <div className="mag-nav-border"><nav className="mag-wrap mag-mainnav" aria-label="부동산 카테고리">{nav.map(item=><Link prefetch={false} href={item.href} key={item.label} className={item.active?'active':''} aria-current={item.active?'page':undefined}>{item.label}</Link>)}</nav></div>
     {menuOpen&&<nav className="mag-wrap mag-extra-nav" aria-label="추가 메뉴">
       <Link href={editionHref('/',edition,{category:'editor'})}>에디터 픽</Link><Link href={editionHref('/',edition,{category:'neighborhood'})}>이동네어때</Link>
       <Link href={editionHref('/',edition,{category:'living'})}>생활정보</Link><Link href={editionHref('/',edition,{category:'construction'})}>건축·인테리어</Link>
@@ -77,3 +99,4 @@ export default function Header() {
     {searchOpen&&<form className="mag-wrap mag-searchbar" onSubmit={submitSearch}><input type="search" value={search} onChange={e=>setSearch(e.target.value)} aria-label="검색어" placeholder="동네, 시세, 부동산 정보를 검색하세요" autoFocus/><button className="mag-solid" type="submit">검색</button><button type="button" onClick={()=>setSearchOpen(false)}>닫기</button></form>}
   </header>
 }
+

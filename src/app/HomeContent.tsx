@@ -1,11 +1,8 @@
-'use client'
-
 import { splitEditorialHeadline, editorialDeckPreview } from '@/lib/article-presentation'
 
 import Link from 'next/link'
 import SocialFollow from '@/components/layout/SocialFollow'
 import EditorialImage from '@/components/EditorialImage'
-import { useState, useEffect } from 'react'
 import {
   type Edition, EDITION_LABELS, CATEGORY_LABELS, TOWNS, classifyEdition,
   articleMatches, editionHref, editionLabel, compactHeadline,
@@ -23,14 +20,14 @@ export type QuestionPost = { id: string; title: string; category: string; create
 export type SponsoredBusiness = { id: string; name: string; region: string; type: string; area?: string|null; image?: string|null }
 type Props = {
   posts: MagazinePost[]; allPosts: MagazinePost[]; questions: QuestionPost[]; sponsors: SponsoredBusiness[]; edition: Edition
-  category: string; search: string; town: string; section: string; failed: boolean
+  category: string; search: string; town: string; section: string; failed: boolean; page: number
 }
 const dateLabel = (date: string) => new Intl.DateTimeFormat('ko-KR', {month:'long',day:'numeric',timeZone:'America/New_York'}).format(new Date(date))
 const newspaperDate = () => new Intl.DateTimeFormat('ko-KR', {year:'numeric',month:'long',day:'numeric', weekday:'long',timeZone:'America/New_York'}).format(new Date())
 const label = (p: MagazinePost) => CATEGORY_LABELS[p.category] || '부동산'
 function Photo({ post, feature = false, small = false }: {post: MagazinePost; feature?: boolean; small?: boolean}) {
   return <div className={`mag-photo ${feature ? 'feature-image' : ''} ${small ? 'small-photo' : ''}`}>
-    <EditorialImage post={post} alt="" fill sizes={small ? '100px' : feature ? '(max-width:700px) 100vw, 410px' : '(max-width:700px) 50vw, 300px'} className={feature ? 'object-contain' : 'object-cover'} priority={feature}/>
+    <EditorialImage post={{id:post.id,title:post.title,category:post.category,thumbnail:post.thumbnail}} alt="" fill sizes={small ? '100px' : feature ? '(max-width:700px) 100vw, 410px' : '(max-width:700px) 50vw, 300px'} className={feature ? 'object-contain' : 'object-cover'} priority={feature}/>
   </div>
 }
 function ArticleLabel({post}: {post:MagazinePost}) {
@@ -114,21 +111,24 @@ function MarketStrip({posts,edition}: {posts:MagazinePost[];edition:Edition}) {
     </Link>)}
   </div>
 }
-function Feed({posts,edition,title}: {posts:MagazinePost[];edition:Edition;title:string}) {
-  const [page,setPage]=useState(1)
-  useEffect(()=>setPage(1),[posts,edition])
+function Feed({posts,edition,title,page=1,href}: {posts:MagazinePost[];edition:Edition;title:string;page?:number;href?:(page:number)=>string}) {
   if (!posts.length) return <p className="mag-no-results">조건에 맞는 기사를 찾지 못했습니다. <Link href={editionHref('/',edition)}>매거진 홈으로</Link></p>
   const count=Math.ceil(posts.length/12)
+  const current=Math.min(count,Math.max(1,page))
   return <>
     {title&&<div className="mag-section-head"><h2>{title}</h2></div>}
-    <div className="mag-feed">{posts.slice((page-1)*12,page*12).map(p=><ArticleCard key={p.id} post={p}/>)}</div>
-    {count>1&&<div className="mag-pagination"><button disabled={page===1} onClick={()=>setPage(v=>v-1)}>이전</button><span>{page} / {count}</span><button disabled={page===count} onClick={()=>setPage(v=>v+1)}>다음</button></div>}
+    <div id={href?"article-feed":undefined} className="mag-feed">{posts.slice((current-1)*12,current*12).map(p=><ArticleCard key={p.id} post={p}/>)}</div>
+    {count>1&&href&&<nav className="mag-pagination" aria-label="기사 페이지">
+      {current===1?<button disabled>이전</button>:<Link prefetch={false} href={href(current-1)}>이전</Link>}
+      <span aria-current="page">{current} / {count}</span>
+      {current===count?<button disabled>다음</button>:<Link prefetch={false} href={href(current+1)}>다음</Link>}
+    </nav>}
   </>
 }
 
-export default function HomeContent({posts,allPosts,questions,sponsors,edition,category,search,town,section,failed}: Props) {
-  const [today,setToday]=useState('')
-  useEffect(()=>setToday(newspaperDate()),[])
+export default function HomeContent({posts,allPosts,questions,sponsors,edition,category,search,town,section,failed,page}: Props) {
+  const today=newspaperDate()
+  const pageHref=(n:number)=>editionHref('/',edition,{category:category==='all'?undefined:category,search,town,section,page:n===1?undefined:String(n)})+'#article-feed'
   const home=!search&&!town&&!section&&category==='all'
   const name=EDITION_LABELS[edition]
   const title=search?'기사 검색':town?`${town} 동네 가이드`:section==='town'?`${name} 동네 탐색`:category!=='all'?`${name} ${CATEGORY_LABELS[category]}`:`${name} 부동산`
@@ -157,13 +157,14 @@ export default function HomeContent({posts,allPosts,questions,sponsors,edition,c
       <TownSection edition={edition}/>
       <div className="mag-service-grid"><Community edition={edition} questions={questions}/><Experts edition={edition} sponsors={sponsors}/></div>
       {sharedGuides.length>0&&<section className="mag-section"><Feed posts={sharedGuides} edition={edition} title="집을 위한 가이드"/></section>}
-      <section className="mag-section"><Feed posts={remaining} edition={edition} title="최신 기사"/></section>
+      <section className="mag-section"><Feed posts={remaining} edition={edition} title="최신 기사" page={page} href={pageHref}/></section>
     </> : section==='town'&&!town ? <TownSection edition={edition}/> :
     <div className="mag-results">
       {town&&<div className="mag-town-intro"><h2>{town}</h2><p>선택한 동네의 관련 기사와 지역 가이드를 확인하세요.</p><Link className="mag-solid" href={`/realestate/${edition==='ny'?'ny':'nj'}`}>{name} 부동산 가이드</Link></div>}
       {search&&<p className="mag-search-summary">“{search}” 검색 결과 · {posts.length}건{posts.length>=150?' 이상':''}</p>}
-      <Feed posts={posts} edition={edition} title=""/>
+      <Feed posts={posts} edition={edition} title="" page={page} href={pageHref}/>
       {town&&<div className="mag-service-grid"><Community edition={edition} questions={questions}/><Experts edition={edition}/></div>}
     </div>}
   </div>
 }
+

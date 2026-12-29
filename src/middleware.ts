@@ -100,6 +100,24 @@ export async function middleware(request: NextRequest) {
   // ---- Build response, propagating Supabase auth ----
   let response = NextResponse.next({ request: { headers: forwardedHeaders } })
 
+  // Anonymous requests cannot have a session to refresh. Avoid starting
+  // an auth client or touching cookies on public page and asset requests.
+  // The default SSR auth cookie may be split into numbered chunks.
+  const hasSessionCookie = request.cookies.getAll().some(({name}) =>
+    /^sb-.+-auth-token(?:\.\d+)?$/.test(name) || name === 'supabase-auth-token'
+  )
+  const adminRoute = request.nextUrl.pathname.startsWith('/admin')
+  // These routes exclusively use anonymous reads. The browser auth client
+  // maintains the header session, and protected/detail routes still refresh
+  // and verify it on the server. Never put account/admin/write routes here.
+  const publicReadOnly = new Set(['/', '/board', '/businesses', '/realtors',
+    '/builders', '/lawyers', '/mortgage', '/movers', '/api/related-articles'])
+  if (!hasSessionCookie || publicReadOnly.has(request.nextUrl.pathname)) {
+    if (adminRoute) return NextResponse.redirect(new URL('/auth', request.url))
+    response.headers.set('x-region', region)
+    return response
+  }
+
   // Supabase session refresh (mirror of updateSession but using forwarded headers)
   const supabase = createServerClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -111,6 +129,7 @@ export async function middleware(request: NextRequest) {
         },
         setAll(cookiesToSet: { name: string; value: string; options?: Record<string, unknown> }[]) {
           cookiesToSet.forEach(({ name, value }) => request.cookies.set(name, value))
+          forwardedHeaders.set('cookie', request.headers.get('cookie') || '')
           response = NextResponse.next({ request: { headers: forwardedHeaders } })
           cookiesToSet.forEach(({ name, value, options }) => {
             const opts = { ...(options as any) }
@@ -172,7 +191,7 @@ export async function middleware(request: NextRequest) {
   response.headers.set('x-region', region)
 
   // ---- /admin route protection ----
-  if (request.nextUrl.pathname.startsWith('/admin')) {
+  if (adminRoute) {
     if (!user) {
       return NextResponse.redirect(new URL('/auth', request.url))
     }
@@ -201,3 +220,4 @@ export const config = {
     '/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)',
   ],
 }
+
