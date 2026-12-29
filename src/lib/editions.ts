@@ -53,6 +53,8 @@ export function classifyEdition(post: EditionInput): 'ny' | 'nj' | 'shared' | 'u
   if (/^\s*\[뉴저지\]/.test(title)) return 'nj'
   const explicitTown = detect(post.town || '')
   if (explicitTown === 'ny' || explicitTown === 'nj') return explicitTown
+  // Articles filed for both regions through the newsroom.
+  if (post.town === '뉴욕·뉴저지') return 'shared'
   // The primary headline takes precedence over cross-region mentions in long
   // automated subtitles. If ambiguous, show the article in both editions.
   const primary = title.split(/\s+[—–]\s+|\s+:\s+/)[0]

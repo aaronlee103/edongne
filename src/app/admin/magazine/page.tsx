@@ -5,7 +5,8 @@ import { useSearchParams, useRouter } from 'next/navigation'
 import Link from 'next/link'
 import EditorialImage from '@/components/EditorialImage'
 import { createClient } from '@/lib/supabase-client'
-import { uploadImage } from '@/lib/upload'
+import { uploadArticleImage } from '@/components/newsroom/client'
+import ArticleEditor from '@/components/newsroom/ArticleEditor'
 import { useAdminRegion } from '@/context/AdminRegionContext'
 import { CATEGORY_LABELS, classifyEdition, EDITION_LABELS } from '@/lib/editions'
 import { splitEditorialHeadline, editorialTitleOnSave, editorialTitleError, HEADLINE_LIMIT, DECK_LIMIT } from '@/lib/article-presentation'
@@ -164,13 +165,11 @@ function MagazineEditor({ supabase, editingPost, onPublish }: { supabase: any; e
     if (!file) return
 
     setUploading(true)
-    const url = await uploadImage(file)
+    // Resized and converted to WebP on the server.
+    let url = ''
+    try { url = await uploadArticleImage(file) } catch (error: any) { alert('이미지 업로드에 실패했습니다: ' + error.message) }
     setUploading(false)
-
-    if (!url) {
-      alert('이미지 업로드에 실패했습니다')
-      return
-    }
+    if (!url) return
 
     if (isThumbnail) {
       setThumbnail(url)
@@ -238,6 +237,7 @@ function MagazineEditor({ supabase, editingPost, onPublish }: { supabase: any; e
         ))}
       </div>
 
+      {!editingPost && type === 'magazine' ? <ArticleEditor admin onDone={onPublish} onCancel={onPublish}/> : <>
       {/* 카테고리 */}
       {type === 'magazine' && (
         <div>
@@ -376,6 +376,7 @@ function MagazineEditor({ supabase, editingPost, onPublish }: { supabase: any; e
           취소
         </button>
       </div>
+      </>}
     </div>
   )
 }

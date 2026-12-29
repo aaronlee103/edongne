@@ -33,7 +33,7 @@ export default function PageTracker() {
 
   useEffect(() => {
     if (!pathname) return
-    if (pathname.startsWith('/admin')) return
+    if (pathname.startsWith('/admin') || pathname.startsWith('/newsroom')) return
     if (isBot()) return
 
     const visitorId = getVisitorId()

@@ -3,6 +3,7 @@ import { cache } from 'react'
 import { notFound } from 'next/navigation'
 import { createServerSupabase } from '@/lib/supabase-server'
 import { splitEditorialHeadline, editorialDeckPreview } from '@/lib/article-presentation'
+import { socialImage } from '@/lib/newsroom/rules'
 import { editorialThumbnail, isLocalEditorialArt } from '@/lib/editorial-thumbnail'
 import PostContent from './PostContent'
 
@@ -14,7 +15,7 @@ export const revalidate = 60
 const getPost = cache(async (id: string) => {
   const supabase = createServerSupabase()
   const { data } = await supabase.from('posts')
-    .select('id,title,content,thumbnail,category,created_at,type,region,town,user_id,image_url,published,moderation_hidden,users(nickname,avatar_animal,avatar_type,avatar_path)')
+    .select('id,title,content,thumbnail,category,created_at,type,region,town,user_id,image_url,published,moderation_hidden,sources,users(nickname,avatar_animal,avatar_type,avatar_path)')
     .eq('id', id).single()
   if (data?.published === false || data?.moderation_hidden) {
     // Hide from public article URLs as well as lists, while retaining
@@ -93,13 +94,13 @@ export async function generateMetadata(
       section: categoryLabel,
       siteName: '이동네',
       locale: 'ko_KR',
-      ...(ogImage && { images: [{ url: ogImage, width: archivedImage ? 768 : 1200, height: archivedImage ? 432 : 630, alt: titles.headline }] }),
+      ...(ogImage && { images: [{ url: socialImage(ogImage), width: archivedImage ? 768 : 1200, height: archivedImage ? 432 : 630, alt: titles.headline }] }),
     },
     twitter: {
       card: ogImage ? 'summary_large_image' : 'summary',
       title: titles.headline,
       description,
-      ...(ogImage && { images: [ogImage] }),
+      ...(ogImage && { images: [socialImage(ogImage)] }),
     },
     alternates: {
       canonical: pageUrl,

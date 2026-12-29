@@ -8,6 +8,7 @@ import { editorialThumbnail } from '@/lib/editorial-thumbnail'
 import { createClient } from '@/lib/supabase-client'
 import {canEditPost,getMemberStatus,isStaff} from '@/lib/member-governance'
 import { uploadImage } from '@/lib/upload'
+import { uploadArticleImage } from '@/components/newsroom/client'
 
 import { COMMUNITY_WRITE_CATEGORIES as COMMUNITY_CATEGORIES, communityPostCategory, communityStoredCategory, communityStoredTitle, communityTitleEdition } from '@/lib/community'
 
@@ -112,7 +113,8 @@ export default function EditPostPage() {
     if (!file) return
 
     setUploading(true)
-    const url = await uploadImage(file)
+    // Magazine images are resized and converted to WebP on the server.
+    const url = postType === 'magazine' ? await uploadArticleImage(file).catch(() => null) : await uploadImage(file)
     setUploading(false)
 
     if (!url) {

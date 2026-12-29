@@ -326,6 +326,7 @@ export default function PostContent({ initialPost }: { initialPost?: any }) {
           {isMagazine&&heroThumbnail&&<OptimizedHero post={post} alt={primary.headline}/>}
           {isMagazine&&parsed.sections.length>1&&<details className="article-mobile-toc"><summary>기사 목차</summary><div>{parsed.sections.filter(s=>s.level<=3).map(s=><a key={s.id} href={`#${s.id}`}>{s.title}</a>)}</div></details>}
           {isMagazine?<div className="article-prose" dangerouslySetInnerHTML={{__html:parsed.html}}/>:<div className="article-prose community-post-body"><p>{post.content}</p>{post.image_url&&<figure><img src={post.image_url} alt="게시글 첨부 이미지" loading="lazy"/></figure>}</div>}
+          {isMagazine&&Array.isArray(post.sources)&&post.sources.length>0&&<section className="article-sources" aria-label="출처"><strong>출처</strong><ul>{post.sources.filter((s:any)=>typeof s?.url==='string'&&/^https?:\/\//i.test(s.url)).map((s:any)=><li key={s.url}><a href={s.url} target="_blank" rel="noopener noreferrer">{s.title}</a></li>)}</ul></section>}
           {author==='이동네'&&isMagazine&&<p className="article-rights">© 이동네 edongne.com — 무단 전재 및 재배포 금지</p>}
           {isMagazine&&<div className="article-mobile-expert"><ExpertCard edition={edition} expert={expert}/></div>}
           <div className="article-engagement">
